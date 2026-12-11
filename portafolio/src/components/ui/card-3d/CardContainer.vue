@@ -4,6 +4,9 @@
 import { provide, useTemplateRef } from 'vue'
 import { useMouseState } from '../../../composables/useMouseState'
 
+/** Cuanto mayor, menos se inclina la tarjeta (grados = distancia al centro en px / sensitivity). */
+const { sensitivity = 25 } = defineProps<{ sensitivity?: number }>()
+
 const containerRef = useTemplateRef<HTMLElement>('containerRef')
 
 const mouseState = useMouseState()
@@ -21,8 +24,8 @@ function handlePointerMove(e: PointerEvent) {
   const el = containerRef.value
   if (!el || !canTilt(e)) return
   const { left, top, width, height } = el.getBoundingClientRect()
-  const x = (e.clientX - left - width / 2) / 25
-  const y = (e.clientY - top - height / 2) / 25
+  const x = (e.clientX - left - width / 2) / sensitivity
+  const y = (e.clientY - top - height / 2) / sensitivity
   el.style.transform = `rotateY(${x}deg) rotateX(${y}deg)`
 }
 

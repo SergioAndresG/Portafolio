@@ -444,7 +444,7 @@ defineExpose({ go, intro })
     <div class="cc-controls">
       <button
         type="button"
-        class="cc-btn"
+        class="cc-btn cc-btn--prev"
         :aria-label="prevLabel"
         :aria-disabled="active === 0"
         @click="go(active - 1)"
@@ -456,7 +456,7 @@ defineExpose({ go, intro })
       </p>
       <button
         type="button"
-        class="cc-btn"
+        class="cc-btn cc-btn--next"
         :aria-label="nextLabel"
         :aria-disabled="active === lastIndex"
         @click="go(active + 1)"
@@ -554,27 +554,65 @@ defineExpose({ go, intro })
   margin-top: 0.25rem;
 }
 
+/* Blanco y negro como el botón de Proyectos: al pasar el cursor un círculo
+ * blanco crece desde el centro, la flecha pasa a negro y avanza hacia su lado. */
 .cc-btn {
+  --cc-btn-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   place-items: center;
   inline-size: 3rem; /* 48px: cómodo en táctil */
   block-size: 3rem;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(15, 23, 42, 0.75);
-  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #0a0a0a;
+  color: #fafafa;
   font-size: 1rem;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+  transition:
+    color 0.3s var(--cc-btn-ease),
+    border-color 0.3s var(--cc-btn-ease),
+    transform 0.15s ease;
 }
 
-.cc-btn:hover:not([aria-disabled='true']) {
-  border-color: var(--cc-accent, #44a2ff);
-  background: rgba(68, 162, 255, 0.14);
-  color: var(--cc-accent, #44a2ff);
+.cc-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #fafafa;
+  transform: scale(0);
+  transition: transform 0.3s var(--cc-btn-ease);
+}
+
+.cc-btn > svg {
+  transition: transform 0.3s var(--cc-btn-ease);
+}
+
+/* Solo con hover real: en táctil el relleno se quedaría pegado tras el toque. */
+@media (hover: hover) {
+  .cc-btn:hover:not([aria-disabled='true']) {
+    border-color: #fafafa;
+    color: #0a0a0a;
+  }
+
+  .cc-btn:hover:not([aria-disabled='true'])::before {
+    transform: scale(1);
+  }
+
+  .cc-btn--prev:hover:not([aria-disabled='true']) > svg {
+    transform: translateX(-3px);
+  }
+
+  .cc-btn--next:hover:not([aria-disabled='true']) > svg {
+    transform: translateX(3px);
+  }
 }
 
 .cc-btn:active:not([aria-disabled='true']) {
@@ -582,12 +620,12 @@ defineExpose({ go, intro })
 }
 
 .cc-btn:focus-visible {
-  outline: 2px solid var(--cc-accent, #44a2ff);
+  outline: 2px solid #fafafa;
   outline-offset: 3px;
 }
 
 .cc-btn[aria-disabled='true'] {
-  opacity: 0.38;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
@@ -595,14 +633,14 @@ defineExpose({ go, intro })
   margin: 0;
   min-inline-size: 5.5ch;
   text-align: center;
-  color: #94a3b8;
+  color: #a3a3a3;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
 }
 
 .cc-counter__now {
-  color: #e2e8f0;
+  color: #fafafa;
   font-weight: 600;
 }
 
@@ -620,6 +658,14 @@ defineExpose({ go, intro })
 
 @media (prefers-reduced-motion: reduce) {
   .cc-btn {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-btn,
+  .cc-btn::before,
+  .cc-btn > svg {
     transition: none;
   }
 }
