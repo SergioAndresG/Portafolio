@@ -11,7 +11,7 @@ export interface LogoItem {
 <script setup lang="ts">
 // Rejilla de logos inclinada en 3D (adaptada de Inspira UI, sin Tailwind ni VueUse).
 // La casilla bajo el cursor se eleva y sus vecinas (lados, arriba y abajo) la acompañan.
-import { onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 
 const {
   items,
@@ -20,6 +20,8 @@ const {
   perspective = 600,
   rotateX = -1,
   rotateY = -15,
+  demo = false,
+  demoDelay = 0,
 } = defineProps<{
   items: LogoItem[]
   label: string
@@ -27,7 +29,25 @@ const {
   perspective?: number
   rotateX?: number
   rotateY?: number
+  /** Al pasar a true, las casillas hacen una ola una sola vez: enseña que reaccionan. */
+  demo?: boolean
+  demoDelay?: number
 }>()
+
+const emit = defineEmits<{ interact: [] }>()
+
+const playing = ref(false)
+let demoTimer = 0
+watch(
+  () => demo,
+  (on) => {
+    if (!on || playing.value) return
+    playing.value = true
+    // Se quita la clase al terminar para que la ola no vuelva a sonar.
+    demoTimer = window.setTimeout(() => (playing.value = false), demoDelay + items.length * 70 + 700)
+  },
+  { immediate: true },
+)
 
 const grid = useTemplateRef<HTMLElement>('grid')
 const active = ref<number | null>(null)
@@ -48,6 +68,7 @@ function raise(i: number) {
     ),
   )
   active.value = i
+  emit('interact')
 }
 
 // Bajar con un pequeño retraso evita parpadeos al pasar de una casilla a otra.
@@ -73,18 +94,23 @@ function onDown(e: PointerEvent, i: number) {
   }
 }
 
-onBeforeUnmount(() => window.clearTimeout(timer))
+onBeforeUnmount(() => {
+  window.clearTimeout(timer)
+  window.clearTimeout(demoTimer)
+})
 </script>
 
 <template>
   <ul
     ref="grid"
     class="logo-grid"
+    :class="{ 'is-demo': playing }"
     :aria-label="label"
     :style="{
       transform: `perspective(${perspective}px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
       '--cols': Math.min(items.length, columns),
       '--cols-sm': Math.min(items.length, 3),
+      '--demo-delay': `${demoDelay}ms`,
     }"
   >
     <li
@@ -92,7 +118,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       :key="item.name"
       class="logo-tile"
       :class="{ 'is-raised': active === i, 'is-near': near.has(i) }"
-      :style="{ zIndex: active === i ? items.length + 1 : i + 1, '--brand': item.color ?? '#ffffff' }"
+      :style="{ zIndex: active === i ? items.length + 1 : i + 1, '--brand': item.color ?? '#ffffff', '--i': i }"
       @pointerenter="onEnter($event, i)"
       @pointerleave="onLeave"
       @pointerdown="onDown($event, i)"
@@ -100,8 +126,8 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       <img
         :src="item.icon"
         alt=""
-        width="40"
-        height="40"
+        width="52"
+        height="52"
         loading="lazy"
         decoding="async"
         :class="{ 'is-inverted': item.invert }"
@@ -116,7 +142,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   gap: 0.5rem;
-  max-width: calc(var(--cols) * 8.5rem);
+  max-width: calc(var(--cols) * 9.5rem);
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -129,8 +155,10 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   align-items: center;
   gap: 0.6rem;
   padding: 1.25rem 0.5rem;
-  border: 1px solid transparent;
+  /* Base visible en reposo: se lee como una pieza que se puede tocar. */
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 0.5rem;
+  background-color: rgba(255, 255, 255, 0.02);
   box-shadow:
     2px 2px 5px rgba(0, 0, 0, 0.2),
     3px 3px 10px rgba(0, 0, 0, 0.2),
@@ -145,8 +173,8 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 
 .logo-tile img {
   display: block;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 3.25rem;
+  height: 3.25rem;
   object-fit: contain;
   opacity: 0.8;
   transition: opacity 0.2s ease;
@@ -188,6 +216,18 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   opacity: 1;
 }
 
+/* Ola de presentación: cada casilla se eleva un instante, en secuencia, una sola vez. */
+.logo-grid.is-demo .logo-tile {
+  animation: tile-wave 0.6s ease calc(var(--demo-delay) + var(--i) * 70ms) 1;
+}
+
+@keyframes tile-wave {
+  40% {
+    border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+    transform: scale(1.06) translateX(-4px) translateY(-6px);
+  }
+}
+
 @media (max-width: 640px) {
   .logo-grid {
     grid-template-columns: repeat(var(--cols-sm), minmax(0, 1fr));
@@ -202,6 +242,11 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   .logo-name {
     font-size: 0.75rem;
   }
+
+  .logo-tile img {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 
 /* Reducir movimiento: se resalta sin desplazar ni escalar. */
@@ -214,6 +259,10 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   .logo-tile.is-near,
   .logo-tile.is-raised {
     transform: none;
+  }
+
+  .logo-grid.is-demo .logo-tile {
+    animation: none;
   }
 }
 </style>

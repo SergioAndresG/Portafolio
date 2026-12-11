@@ -6,6 +6,9 @@ import LogoGrid, { type LogoItem } from './ui/LogoGrid.vue'
 const sectionRef = ref(null)
 const { isVisible: StackVisible } = useRevealOnScroll(sectionRef)
 
+// La pista se oculta en cuanto la persona prueba el efecto.
+const discovered = ref(false)
+
 const devicon = (path: string) => `https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/${path}`
 
 // Orden pensado para el diseño en 2 columnas: filas de igual alto
@@ -76,6 +79,18 @@ const groups: { label: string; columns: number; items: LogoItem[] }[] = [
         <p class="subtitle">
           Tecnologías que domino y utilizo en mis proyectos
         </p>
+        <!-- Pista visual del efecto (decorativa para el lector de pantalla) -->
+        <p class="stack-hint" :class="{ 'is-hidden': discovered }" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 14a8 8 0 0 1-8 8" />
+            <path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />
+            <path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1" />
+            <path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10" />
+            <path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+          </svg>
+          <span class="stack-hint__hover">Pasa el cursor sobre una tecnología</span>
+          <span class="stack-hint__touch">Toca una tecnología</span>
+        </p>
       </div>
 
       <!-- Una carta por área, cada una con su rejilla de logos en 3D -->
@@ -88,7 +103,14 @@ const groups: { label: string; columns: number; items: LogoItem[] }[] = [
           :style="{ '--i': index }"
         >
           <h3 class="stack-card__title">{{ group.label }}</h3>
-          <LogoGrid :items="group.items" :columns="group.columns" :label="`Tecnologías de ${group.label}`" />
+          <LogoGrid
+            :items="group.items"
+            :columns="group.columns"
+            :label="`Tecnologías de ${group.label}`"
+            :demo="StackVisible"
+            :demo-delay="500 + index * 250"
+            @interact="discovered = true"
+          />
         </article>
       </div>
     </div>
@@ -208,6 +230,41 @@ const groups: { label: string; columns: number; items: LogoItem[] }[] = [
   font-size: 1.25rem;
   color: #cbd5e1;
   transition-delay: 150ms;
+}
+
+/* === Pista del efecto === */
+.stack-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  font-size: 0.9rem;
+  color: #94a3b8;
+  transition: opacity 0.4s ease;
+}
+
+.stack-hint svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.stack-hint.is-hidden {
+  opacity: 0;
+}
+
+.stack-hint__touch {
+  display: none;
+}
+
+/* Pantallas táctiles: no hay cursor, se invita a tocar. */
+@media (hover: none) {
+  .stack-hint__hover {
+    display: none;
+  }
+
+  .stack-hint__touch {
+    display: inline;
+  }
 }
 
 /* === Cartas por área === */
