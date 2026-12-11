@@ -31,8 +31,9 @@ const { text = 'Button', href } = defineProps<{ text?: string; href?: string }>(
 
 <style scoped>
 .ihb {
-  --ihb-primary: #44a2ff;
-  --ihb-on-primary: #fff;
+  /* Paleta blanco y negro, como el original en modo oscuro. */
+  --ihb-primary: #fafafa;
+  --ihb-on-primary: #0a0a0a;
   --ihb-ease: cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   display: inline-flex;
@@ -43,8 +44,8 @@ const { text = 'Button', href } = defineProps<{ text?: string; href?: string }>(
   isolation: isolate;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 9999px;
-  background: #050a14;
-  color: #e2e8f0;
+  background: #0a0a0a;
+  color: #fafafa;
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
