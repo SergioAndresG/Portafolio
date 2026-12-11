@@ -1,40 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
-import LineShadowText from './ui/LineShadowText.vue'
-
-// La sombra de líneas está en "Software" (0). Al pasar el cursor viaja palabra a
-// palabra pasando por "de" (1) hasta "Desarrollador" (2), y al salir vuelve igual.
-const SOFTWARE = 0
-const DESARROLLADOR = 2
-const STEP_MS = 320
-
-const position = ref(SOFTWARE)
-let target = SOFTWARE
-let timer = 0
-
-function travel(to: number) {
-  target = to
-  window.clearTimeout(timer)
-  const step = () => {
-    if (position.value === target) return
-    position.value += Math.sign(target - position.value)
-    if (position.value !== target) timer = window.setTimeout(step, STEP_MS)
-  }
-  step()
-}
-
-function onEnter(e: PointerEvent) {
-  if (e.pointerType === 'mouse') travel(DESARROLLADOR)
-}
-function onLeave(e: PointerEvent) {
-  if (e.pointerType === 'mouse') travel(SOFTWARE)
-}
-// En táctil no hay hover: cada toque manda la sombra al otro extremo.
-function onDown(e: PointerEvent) {
-  if (e.pointerType !== 'mouse') travel(target === SOFTWARE ? DESARROLLADOR : SOFTWARE)
-}
-
-onBeforeUnmount(() => window.clearTimeout(timer))
+import LineShadowPhrase from './ui/LineShadowPhrase.vue'
 </script>
 
 <template>
@@ -52,12 +17,16 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       </svg>
       
       <h2 class="nombre-solido corben" >GARCIA</h2>
-      <p class="dev" @pointerenter="onEnter" @pointerleave="onLeave" @pointerdown="onDown">
-        <!-- Los espacios van explícitos: Vue quita los saltos de línea entre componentes. -->
-        <LineShadowText shadow-color="#fafafa" offset="0.1em" :active="position === 2">Desarrollador</LineShadowText>{{ ' ' }}
-        <LineShadowText shadow-color="#fafafa" offset="0.1em" :active="position === 1">de</LineShadowText>{{ ' ' }}
-        <LineShadowText shadow-color="#fafafa" offset="0.1em" :active="position === 0">Software</LineShadowText>
-      </p>
+      <!-- La sombra de líneas está en "Software" y viaja letra a letra hasta
+           "Desarrollador" al pasar el cursor; vuelve igual al salir. -->
+      <LineShadowPhrase
+        class="dev"
+        :words="['Desarrollador', 'de', 'Software']"
+        :rest="2"
+        :hover="0"
+        shadow-color="#fafafa"
+        offset="0.1em"
+      />
       <div class="redes-container">
         <a href="https://www.linkedin.com/in/sergio-garcia-232b86335/">
           <font-awesome-icon :icon="['fab', 'linkedin']" />      
