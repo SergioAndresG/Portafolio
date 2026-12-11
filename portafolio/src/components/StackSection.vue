@@ -15,43 +15,43 @@ const groups: { label: string; columns: number; items: LogoItem[] }[] = [
     label: 'Frontend',
     columns: 4,
     items: [
-      { name: 'HTML', icon: devicon('html5/html5-original.svg') },
-      { name: 'CSS3', icon: devicon('css3/css3-original.svg') },
-      { name: 'TypeScript', icon: devicon('typescript/typescript-original.svg') },
-      { name: 'JavaScript', icon: devicon('javascript/javascript-original.svg') },
-      { name: 'Vue.js', icon: devicon('vuejs/vuejs-original.svg') },
-      { name: 'React', icon: devicon('react/react-original.svg') },
-      { name: 'Nuxt', icon: devicon('nuxtjs/nuxtjs-original.svg') },
-      { name: 'Tailwind', icon: devicon('tailwindcss/tailwindcss-original.svg') },
+      { name: 'HTML', icon: devicon('html5/html5-original.svg'), color: '#e34f26' },
+      { name: 'CSS3', icon: devicon('css3/css3-original.svg'), color: '#2965f1' },
+      { name: 'TypeScript', icon: devicon('typescript/typescript-original.svg'), color: '#3178c6' },
+      { name: 'JavaScript', icon: devicon('javascript/javascript-original.svg'), color: '#f7df1e' },
+      { name: 'Vue.js', icon: devicon('vuejs/vuejs-original.svg'), color: '#42b883' },
+      { name: 'React', icon: devicon('react/react-original.svg'), color: '#61dafb' },
+      { name: 'Nuxt', icon: devicon('nuxtjs/nuxtjs-original.svg'), color: '#00dc82' },
+      { name: 'Tailwind', icon: devicon('tailwindcss/tailwindcss-original.svg'), color: '#38bdf8' },
     ],
   },
   {
     label: 'Herramientas',
     columns: 3,
     items: [
-      { name: 'Git', icon: devicon('git/git-original.svg') },
-      { name: 'GitLab', icon: devicon('gitlab/gitlab-original.svg') },
-      { name: 'GitLab CI/CD', icon: devicon('gitlab/gitlab-original.svg') },
-      { name: 'GitHub', icon: devicon('github/github-original.svg'), invert: true },
-      { name: 'Docker', icon: devicon('docker/docker-original.svg') },
-      { name: 'Vite', icon: devicon('vitejs/vitejs-original.svg') },
+      { name: 'Git', icon: devicon('git/git-original.svg'), color: '#f05032' },
+      { name: 'GitLab', icon: devicon('gitlab/gitlab-original.svg'), color: '#fc6d26' },
+      { name: 'GitLab CI/CD', icon: devicon('gitlab/gitlab-original.svg'), color: '#fc6d26' },
+      { name: 'GitHub', icon: devicon('github/github-original.svg'), color: '#ffffff', invert: true },
+      { name: 'Docker', icon: devicon('docker/docker-original.svg'), color: '#2496ed' },
+      { name: 'Vite', icon: devicon('vitejs/vitejs-original.svg'), color: '#646cff' },
     ],
   },
   {
     label: 'Backend',
     columns: 3,
     items: [
-      { name: 'Python', icon: devicon('python/python-original.svg') },
-      { name: 'FastAPI', icon: devicon('fastapi/fastapi-original.svg') },
-      { name: 'Java', icon: devicon('java/java-original.svg') },
+      { name: 'Python', icon: devicon('python/python-original.svg'), color: '#4b8bbe' },
+      { name: 'FastAPI', icon: devicon('fastapi/fastapi-original.svg'), color: '#14b8a6' },
+      { name: 'Java', icon: devicon('java/java-original.svg'), color: '#f89820' },
     ],
   },
   {
     label: 'Base de datos',
     columns: 2,
     items: [
-      { name: 'MySQL', icon: devicon('mysql/mysql-original.svg') },
-      { name: 'PostgreSQL', icon: devicon('postgresql/postgresql-original.svg') },
+      { name: 'MySQL', icon: devicon('mysql/mysql-original.svg'), color: '#4f9cc8' },
+      { name: 'PostgreSQL', icon: devicon('postgresql/postgresql-original.svg'), color: '#5b8fc7' },
     ],
   },
 ]
@@ -221,7 +221,6 @@ const groups: { label: string; columns: number; items: LogoItem[] }[] = [
   padding: 1.5rem 2rem 2.25rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 1rem;
-  background: #171717;
   opacity: 0;
   transform: translateY(24px);
   transition:

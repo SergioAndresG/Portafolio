@@ -2,6 +2,8 @@
 export interface LogoItem {
   name: string
   icon: string
+  /** Color de marca: tiñe la casilla al elevarse. */
+  color?: string
   invert?: boolean
 }
 </script>
@@ -90,7 +92,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       :key="item.name"
       class="logo-tile"
       :class="{ 'is-raised': active === i, 'is-near': near.has(i) }"
-      :style="{ zIndex: active === i ? items.length + 1 : i + 1 }"
+      :style="{ zIndex: active === i ? items.length + 1 : i + 1, '--brand': item.color ?? '#ffffff' }"
       @pointerenter="onEnter($event, i)"
       @pointerleave="onLeave"
       @pointerdown="onDown($event, i)"
@@ -162,22 +164,23 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   text-align: center;
 }
 
-/* Vecinas: se levantan un poco. */
+/* Vecinas: se levantan un poco, con un borde del color de su marca. */
 .logo-tile.is-near {
-  border-color: rgba(255, 255, 255, 0.15);
+  border-color: color-mix(in srgb, var(--brand) 30%, transparent);
   transform: scale(1.05) translateX(-5px) translateY(-5px);
 }
 
-/* Casilla activa: se eleva hacia la luz, con un brillo blanco suave (sin bucle infinito). */
+/* Casilla activa: se eleva con el color de su marca como tinte (no relleno sólido,
+   para que el texto blanco mantenga el contraste) y un brillo suave, sin bucle infinito. */
 .logo-tile.is-raised {
-  border-color: rgba(255, 255, 255, 0.3);
-  background-color: #262626;
+  border-color: color-mix(in srgb, var(--brand) 65%, transparent);
+  background-color: color-mix(in srgb, var(--brand) 16%, #0a0a0a);
   transform: scale(1.15) translateX(-20px) translateY(-20px);
   box-shadow:
     3px 3px 5px rgba(0, 0, 0, 0.6),
     5px 5px 10px rgba(0, 0, 0, 0.6),
     10px 10px 20px rgba(0, 0, 0, 0.6);
-  filter: drop-shadow(0 1px 8px rgba(255, 255, 255, 0.22));
+  filter: drop-shadow(0 1px 10px color-mix(in srgb, var(--brand) 45%, transparent));
 }
 
 .logo-tile.is-raised img,
