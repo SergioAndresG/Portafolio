@@ -47,7 +47,7 @@ const experiences: Experience[] = [
     description: 'Desarrollé 2 sistemas de automatización para procesos administrativos del SENA, y una solución web reduciendo tiempos operativos.',
     achievements: [
       'Sistema F-165: Plataforma full-stack con autenticación JWT, firma digital con Canvas y generación de documentos (.xlsx).',
-      'Arquitectura escalable con FastAPI, Vue.js 3 y MySQL',
+      'Arquitectura: escalable con FastAPI, Vue.js 3 y MySQL.',
       'RPA Inscripciones: Bot de Selenium que reduce tiempo en registro de aprendices dentro de la plataforma APE.',
       'Extractor de Empresas: Web scraping con validación de datos y generación automática de reportes Excel.',
     ],
@@ -80,10 +80,10 @@ const experiences: Experience[] = [
     logo: senaLogo,
     description: 'Desarrollador Full Stack a cargo principalmente del frontend del proyecto SIIES (arquitectura de microfrontends federados), con apoyo en backend.',
     achievements: [
-      'Responsable principal del desarrollo y mantenimiento del frontend del proyecto.',
+      'Frontend: responsable principal de su desarrollo y mantenimiento.',
       'Microfrontends: integración y documentación del proceso de paso a producción con la aplicación host (frontend federado).',
-      'Dashboards dinámicos para la visualización de metas a nivel nacional del SENA.',
-      'Wireframes para el diseño de nuevas vistas y apoyo puntual en tareas de backend.',
+      'Dashboards: visualización dinámica de las metas del SENA a nivel nacional.',
+      'Diseño y backend: wireframes para nuevas vistas y apoyo puntual en tareas de backend.',
     ],
     technologies: ['Vue.js', 'Nuxt', 'Python', 'FastAPI', 'PostgreSQL', 'Microfrontends'],
   },
@@ -111,10 +111,12 @@ const TECH: Record<string, { icon?: string; color: string }> = {
 }
 const techInfo = (name: string) => TECH[name] ?? { color: '#a3a3a3' }
 
-/** "Frontend: interfaces…" → ['Frontend', 'interfaces…']; sin etiqueta → ['', texto]. */
+/** "Frontend: interfaces…" → ['Frontend', 'Interfaces…']; sin título → ['', texto]. */
 function splitLead(text: string): [string, string] {
   const i = text.indexOf(':')
-  return i > 0 && i <= 40 ? [text.slice(0, i), text.slice(i + 1).trim()] : ['', text]
+  if (i <= 0 || i > 40) return ['', text]
+  const body = text.slice(i + 1).trim()
+  return [text.slice(0, i), body.charAt(0).toUpperCase() + body.slice(1)]
 }
 
 const isCurrent = (exp: Experience) => exp.period.includes('Actualidad')
@@ -129,6 +131,24 @@ function splitPeriod(period: string) {
 function toISO(date: string) {
   const [month, year] = date.split('/')
   return month && year ? `${year}-${month}` : undefined
+}
+
+/** Duración contada como en LinkedIn (meses inclusive): 04/2025 – 10/2025 → "7 meses". */
+function duration(exp: Experience) {
+  const { start, end } = splitPeriod(exp.period)
+  const toMonths = (date: string) => {
+    const [month = 1, year = 0] = date.split('/').map(Number)
+    return year * 12 + month - 1
+  }
+  const now = new Date()
+  const last = isCurrent(exp) ? now.getFullYear() * 12 + now.getMonth() : toMonths(end)
+  const total = Math.max(1, last - toMonths(start) + 1)
+  const years = Math.floor(total / 12)
+  const months = total % 12
+  const parts: string[] = []
+  if (years) parts.push(`${years} ${years === 1 ? 'año' : 'años'}`)
+  if (months) parts.push(`${months} ${months === 1 ? 'mes' : 'meses'}`)
+  return parts.join(' y ')
 }
 
 const describe = (exp: Experience) => `${exp.position} en ${exp.company}`
@@ -215,9 +235,10 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
       <template #default="{ item: exp, active: isActive }">
         <!-- La misma tarjeta 3D de Proyectos, con menos inclinación: aquí se lee
-             más texto. Los logros van abiertos: son el contenido principal. -->
-        <CardContainer :sensitivity="70" class="xp-card-wrap">
+             más texto. Ancha, se reparte en dos columnas (logros | tecnologías). -->
+        <CardContainer :sensitivity="90" class="xp-card-wrap">
           <CardBody class="xp-card" :class="{ 'is-active': isActive }">
+            <!-- Cabecera: quién (cargo, empresa, lugar) y cuándo. -->
             <CardItem as="header" :translate-z="40" class="xp-card__head">
               <span class="xp-card__logo" aria-hidden="true">
                 <img
@@ -233,56 +254,65 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
               <div class="xp-card__heading">
                 <h3 class="xp-card__role">{{ exp.position }}</h3>
                 <p class="xp-card__company">{{ exp.company }}</p>
+                <p class="xp-card__location">
+                  <FontAwesomeIcon :icon="faLocationDot" class="xp-card__icon" />
+                  {{ exp.location }}
+                </p>
+              </div>
+              <div class="xp-card__when">
+                <p class="xp-card__period">
+                  <FontAwesomeIcon :icon="faCalendarDays" class="xp-card__icon" />
+                  <span>
+                    <time :datetime="toISO(splitPeriod(exp.period).start)">{{ splitPeriod(exp.period).start }}</time>
+                    <span aria-hidden="true"> — </span>
+                    <span class="xp-sr-only"> a </span>
+                    <span v-if="isCurrent(exp)" class="xp-card__now">Actualidad</span>
+                    <time v-else :datetime="toISO(splitPeriod(exp.period).end)">{{ splitPeriod(exp.period).end }}</time>
+                  </span>
+                </p>
+                <p class="xp-card__facts">
+                  <span>{{ duration(exp) }}</span>
+                  <span class="xp-card__mode">{{ exp.typeLabel }}</span>
+                </p>
               </div>
             </CardItem>
 
-            <ul class="xp-card__meta">
-              <li>
-                <FontAwesomeIcon :icon="faCalendarDays" class="xp-card__icon" />
-                <span>
-                  <time :datetime="toISO(splitPeriod(exp.period).start)">{{ splitPeriod(exp.period).start }}</time>
-                  <span aria-hidden="true"> — </span>
-                  <span class="xp-sr-only"> a </span>
-                  <span v-if="isCurrent(exp)" class="xp-card__now">Actualidad</span>
-                  <time v-else :datetime="toISO(splitPeriod(exp.period).end)">{{ splitPeriod(exp.period).end }}</time>
-                </span>
-              </li>
-              <li>
-                <FontAwesomeIcon :icon="faLocationDot" class="xp-card__icon" />
-                <span>{{ exp.location }}</span>
-              </li>
-              <li class="xp-card__mode">{{ exp.typeLabel }}</li>
-            </ul>
+            <div class="xp-card__body">
+              <div class="xp-card__main">
+                <p class="xp-card__desc">{{ exp.description }}</p>
+                <div>
+                  <h4 class="xp-card__label">Logros clave</h4>
+                  <ul class="xp-card__achievements">
+                    <li v-for="[title, text] in exp.achievements.map(splitLead)" :key="title + text">
+                      <FontAwesomeIcon :icon="faCheck" class="xp-card__check" />
+                      <p class="xp-ach"><strong v-if="title" class="xp-ach__title">{{ title }}</strong> {{ text }}</p>
+                    </li>
+                  </ul>
+                </div>
+              </div>
 
-            <p class="xp-card__desc">{{ exp.description }}</p>
-
-            <div class="xp-card__block">
-              <h4 class="xp-card__label">Logros clave</h4>
-              <ul class="xp-card__achievements">
-                <li v-for="[lead, body] in exp.achievements.map(splitLead)" :key="lead + body">
-                  <FontAwesomeIcon :icon="faCheck" class="xp-card__check" />
-                  <span><strong v-if="lead" class="xp-card__lead">{{ lead }}:</strong> {{ body }}</span>
-                </li>
-              </ul>
+              <!-- Tecnologías: al pie en una columna, a la derecha en dos. El color
+                   de marca va en el logo y en un borde tenue. -->
+              <CardItem :translate-z="20" class="xp-card__aside">
+                <h4 class="xp-card__label">Tecnologías</h4>
+                <ul class="xp-card__tech">
+                  <li v-for="tech in exp.technologies" :key="tech" :style="{ '--brand': techInfo(tech).color }">
+                    <img
+                      v-if="techInfo(tech).icon"
+                      :src="techInfo(tech).icon"
+                      alt=""
+                      width="16"
+                      height="16"
+                      loading="lazy"
+                      decoding="async"
+                      draggable="false"
+                    >
+                    <span v-else class="xp-card__tech-dot" aria-hidden="true"></span>
+                    {{ tech }}
+                  </li>
+                </ul>
+              </CardItem>
             </div>
-
-            <!-- Al pie, como en Proyectos; el color de marca va en el logo y un borde tenue. -->
-            <CardItem as="ul" :translate-z="20" class="xp-card__tech" aria-label="Tecnologías">
-              <li v-for="tech in exp.technologies" :key="tech" :style="{ '--brand': techInfo(tech).color }">
-                <img
-                  v-if="techInfo(tech).icon"
-                  :src="techInfo(tech).icon"
-                  alt=""
-                  width="16"
-                  height="16"
-                  loading="lazy"
-                  decoding="async"
-                  draggable="false"
-                >
-                <span v-else class="xp-card__tech-dot" aria-hidden="true"></span>
-                {{ tech }}
-              </li>
-            </CardItem>
           </CardBody>
         </CardContainer>
       </template>
@@ -399,8 +429,10 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 .xp-carousel {
   /* Geometría del cilindro (ver CurvedCarousel.vue).
    * El ancho siempre deja ~5.5rem por lado para que asomen las vecinas
-   * (también en tablet y móvil apaisado), con tope de 620px para la lectura. */
-  --cc-slide-w: min(620px, max(78cqw, 100cqw - 11rem));
+   * (también en tablet y móvil apaisado), con tope de 860px: a ese ancho la
+   * tarjeta va en dos columnas y los logros quedan en ~72 caracteres por
+   * línea (65–75 es lo cómodo de leer). */
+  --cc-slide-w: min(860px, max(78cqw, 100cqw - 11rem));
   --cc-gap-ratio: 0.06;
   --cc-step: 0.6; /* ~34° entre tarjetas contiguas */
   --cc-camera: 1.6;
@@ -574,6 +606,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
  * activa, así marca jerarquía en vez de teñirlo todo. */
 .xp-card-wrap {
   min-width: 0;
+  container-type: inline-size;
 }
 
 .xp-card {
@@ -620,10 +653,14 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   opacity: 1;
 }
 
+/* Cabecera: quién a la izquierda; cuándo debajo (una columna) o a la derecha (dos). */
 .xp-card__head {
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .xp-card__logo {
@@ -644,12 +681,13 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 }
 
 .xp-card__heading {
+  flex: 1 1 12rem;
   min-width: 0;
 }
 
 .xp-card__role {
   margin: 0;
-  font-size: clamp(1.15rem, 2vw, 1.35rem);
+  font-size: clamp(1.15rem, 2vw, 1.375rem);
   font-weight: 700;
   line-height: 1.25;
   color: #44a2ff;
@@ -658,31 +696,53 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
 .xp-card__company {
   margin: 0.2rem 0 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 600;
   color: #fafafa;
 }
 
-.xp-card__meta {
+.xp-card__location {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.85rem;
+  gap: 0.4rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.8125rem;
   color: #a3a3a3;
-}
-
-.xp-card__meta li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
 }
 
 .xp-card__icon {
   flex: none;
+  color: #a3a3a3;
+}
+
+/* Fechas: el dato que más se busca, en blanco y con cifras tabulares;
+ * junto a ellas, la duración calculada y la modalidad. */
+.xp-card__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  flex-basis: 100%;
+}
+
+.xp-card__period {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #fafafa;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.xp-card__facts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 0.8125rem;
   color: #a3a3a3;
 }
 
@@ -703,7 +763,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   box-shadow: 0 0 8px rgba(74, 222, 128, 0.8);
 }
 
-.xp-card__meta .xp-card__mode {
+.xp-card__mode {
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -714,17 +774,27 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   text-transform: uppercase;
 }
 
+/* Cuerpo: en una columna las tecnologías quedan al pie (margin-top: auto
+ * las alinea en todas las tarjetas, que tienen la misma altura). */
+.xp-card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.xp-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
 .xp-card__desc {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   line-height: 1.6;
   color: #d4d4d4;
   text-wrap: pretty;
-}
-
-.xp-card__block {
-  padding-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .xp-card__label {
@@ -738,7 +808,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
 .xp-card__achievements {
   display: grid;
-  gap: 0.55rem;
+  gap: 0.7rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -747,32 +817,46 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 .xp-card__achievements li {
   display: flex;
   gap: 0.6rem;
-  font-size: 0.9rem;
-  line-height: 1.55;
-  color: #d4d4d4;
+  font-size: 0.875rem;
 }
 
 .xp-card__check {
   flex: none;
   margin-top: 0.4em;
-  font-size: 0.8em;
+  font-size: 0.85em;
   color: #44a2ff;
 }
 
-/* La etiqueta en negrita ("Frontend:", "Sistema F-165:") permite leer en diagonal. */
-.xp-card__lead {
+.xp-ach {
+  margin: 0;
+  line-height: 1.55;
+  color: #bdbdbd;
+  text-wrap: pretty;
+}
+
+/* Título de cada logro en negrita blanca: la tarjeta se puede leer en diagonal.
+ * En una columna va en línea ("Frontend: …"); en dos, en su propia línea. */
+.xp-ach__title {
   font-weight: 700;
   color: #fafafa;
 }
 
-/* margin-top: auto deja las tecnologías al pie en todas las tarjetas (misma altura). */
+.xp-ach__title::after {
+  content: ':';
+}
+
+.xp-card__aside {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .xp-card__tech {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin: auto 0 0;
-  padding: 1rem 0 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
@@ -801,6 +885,50 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   height: 0.5rem;
   border-radius: 50%;
   background: var(--brand);
+}
+
+/* Tarjeta ancha (escritorio y tablet horizontal): dos columnas. Se decide por
+ * el ancho de la propia tarjeta, no de la ventana. */
+@container (min-width: 760px) {
+  .xp-card {
+    gap: 1.25rem;
+    padding: 1.75rem 2rem;
+  }
+
+  .xp-card__head {
+    flex-wrap: nowrap;
+    padding-bottom: 1.25rem;
+  }
+
+  .xp-card__when {
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.45rem;
+  }
+
+  .xp-card__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 14rem;
+    gap: 2rem;
+  }
+
+  .xp-card__aside {
+    margin-top: 0;
+    padding: 0 0 0 1.75rem;
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .xp-ach__title {
+    display: block;
+    margin-bottom: 0.1rem;
+    font-size: 0.9375rem;
+  }
+
+  .xp-ach__title::after {
+    content: none;
+  }
 }
 
 .xp-sr-only {
@@ -847,7 +975,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   }
 
   .xp-card {
-    gap: 0.85rem;
+    gap: 0.9rem;
     padding: 1.15rem;
     border-radius: 0.9rem;
   }
@@ -859,10 +987,6 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
   .xp-card__role {
     font-size: 1.1rem;
-  }
-
-  .xp-card__achievements li {
-    font-size: 0.875rem;
   }
 
   .xp-card__tech li {
