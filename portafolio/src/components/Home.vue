@@ -1,4 +1,8 @@
-  <template>
+<script setup lang="ts">
+import LineShadowPhrase from './ui/LineShadowPhrase.vue'
+</script>
+
+<template>
 
 
 
@@ -13,7 +17,16 @@
       </svg>
       
       <h2 class="nombre-solido corben" >GARCIA</h2>
-      <p class="dev">Desarrollador de Software</p>
+      <!-- La sombra de líneas está en "Software" y viaja letra a letra hasta
+           "Desarrollador" al pasar el cursor; vuelve igual al salir. -->
+      <LineShadowPhrase
+        class="dev"
+        :words="['Desarrollador', 'de', 'Software']"
+        :rest="2"
+        :hover="0"
+        shadow-color="#fafafa"
+        offset="0.1em"
+      />
       <div class="redes-container">
         <a href="https://www.linkedin.com/in/sergio-garcia-232b86335/">
           <font-awesome-icon :icon="['fab', 'linkedin']" />      
@@ -125,11 +138,6 @@
   transition: all 0.3s ease-in-out;
 }
 
-.dev:hover{
-  text-shadow: 0 0 5px #616161;
-  color: #d0d0d0;
-  scale: 1.03;
-}
 
 /* === REDES SOCIALES === */
 .redes-container {
