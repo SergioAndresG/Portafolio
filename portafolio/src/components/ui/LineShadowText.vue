@@ -9,10 +9,13 @@ const {
   shadowColor = 'black',
   as = 'span',
   active = true,
+  offset = '0.04em',
 } = defineProps<{
   shadowColor?: string
   as?: string
   active?: boolean
+  /** Separación de la sombra respecto al texto. */
+  offset?: string
 }>()
 
 const slots = useSlots() as Record<string, () => VNode[]>
@@ -30,7 +33,7 @@ if (!content) {
     :data-text="content"
     class="line-shadow"
     :class="{ 'is-active': active }"
-    :style="{ '--shadow-color': shadowColor }"
+    :style="{ '--shadow-color': shadowColor, '--shadow-offset': offset }"
   >
     <slot />
   </component>
@@ -48,8 +51,8 @@ if (!content) {
   content: attr(data-text);
   content: attr(data-text) / ''; /* el lector de pantalla no lee la copia */
   position: absolute;
-  top: 0.04em;
-  left: 0.04em;
+  top: var(--shadow-offset);
+  left: var(--shadow-offset);
   z-index: -1;
   background: linear-gradient(
     45deg,
@@ -65,10 +68,10 @@ if (!content) {
   animation: line-shadow 15s linear infinite;
   /* Oculta: pegada al texto y transparente. Al activarse se despega y aparece. */
   opacity: 0;
-  transform: translate(-0.04em, -0.04em);
+  transform: translate(calc(var(--shadow-offset) * -1), calc(var(--shadow-offset) * -1));
   transition:
-    opacity 0.5s ease,
-    transform 0.5s ease;
+    opacity 0.4s ease,
+    transform 0.4s ease;
 }
 
 .line-shadow.is-active::after {
