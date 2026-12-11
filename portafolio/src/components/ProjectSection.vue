@@ -49,7 +49,7 @@ const projects = ref([
         techs: ['iconPython', 'iconFatApi', 'iconVueJs', 'iconMySQL', 'iconTypeScript'],
         color: '#68a063',
         category: 'Full Stack',
-        githubRepositorie: "https://github.com/SergioAndresG/ObtenerEmpresas-AgenciaPublicaDeEmpleo-SENA"
+        githubRepositorie: "https://github.com/SergioAndresG/GestorF-165"
 
     },
     {
@@ -60,7 +60,7 @@ const projects = ref([
       techs: ['iconPython', 'iconFatApi', 'iconVueJs', 'iconMySQL', 'iconDocker', 'iconTypeScript'],
       color: '#68a063',
       category: 'Full Stack',
-      githubRepositorie: "https://github.com/SergioAndresG/GestorF-165"
+      githubRepositorie: "https://github.com/SergioAndresG/CoffeBike"
 
     },
     {
@@ -71,7 +71,7 @@ const projects = ref([
       techs: ['iconPython', 'iconSelenium'],
       color: '#68a063',
       category: 'Backend',
-      githubRepositorie: "https://github.com/SergioAndresG/CoffeBike"
+      githubRepositorie: "https://github.com/SergioAndresG/ObtenerEmpresas-AgenciaPublicaDeEmpleo-SENA"
 
     },
     {
