@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
-import Animation from './components/Animation.vue';
+import StarsBackground from './components/ui/StarsBackground.vue';
 
 const route = useRouter()
 
 </script>
 
 <template>
-    <Animation />
+    <StarsBackground />
     <router-view/>
 </template>
 
