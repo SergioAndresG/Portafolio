@@ -1,142 +1,63 @@
 <script setup lang="ts">
-
-
-import { icon } from '@fortawesome/fontawesome-svg-core'
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { useRevealOnScroll } from '../composables/useRevealOnScroll'
+import LogoGrid, { type LogoItem } from './ui/LogoGrid.vue'
 
 const sectionRef = ref(null)
 const { isVisible: StackVisible } = useRevealOnScroll(sectionRef)
 
-const techs = ref([
-  {
-    name: 'Python',
-    icon: "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/python/python-original.svg",
-    category: 'Backend',
-    color: '#68a063'
-  },
-  {
-    name: 'Fast Api',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/fastapi/fastapi-original.svg',
-    category: 'Backend',
-    color: '#68a063'
-  },
-  {
-    name: 'Java',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/java/java-original.svg',
-    category: 'Backend',
-    color: '#f05032'
-  },
-  {
-    name: 'HTML',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/html5/html5-original.svg',
-    category: 'Frontend',
-    color: '#f05032'
-  },
-  {
-    name: 'CSS3',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/css3/css3-original.svg',
-    category: 'Frontend',
-    color: '#264de4'
-  },
-  {
-    name: 'TypeScript',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/typescript/typescript-original.svg',
-    category: 'Frontend',
-    color: '#61dafb'
-  },
-  {
-    name: 'JavaScript',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/javascript/javascript-original.svg',
-    category: 'Frontend',
-    color: '#dbe45d4d'
-  },
-  {
-    name: 'Vue.js',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vuejs/vuejs-original.svg',
-    category: 'Frontend',
-    color: '#42b883'
-  },
-  {
-    name: 'React',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg',
-    category: 'Frontend',
-    color: '#61dafb'
-  },
-  {
-    name: 'Nuxt',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nuxtjs/nuxtjs-original.svg',
-    category: 'Frontend',
-    color: '#00dc82'
-  },
-  {
-    name: 'Tailwind',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/tailwindcss/tailwindcss-original.svg',
-    category: 'Frontend',
-    color: '#38bdf8'
-  },
-  {
-    name: 'MySQL',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/mysql/mysql-original.svg',
-    category: 'Database',
-    color: '#2496ed'
-  },
-  {
-    name: 'PostgreSQL',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/postgresql/postgresql-original.svg',
-    category: 'Database',
-    color: '#336791'
-  },
-  {
-    name: 'Git',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/git/git-original.svg',
-    category: 'Tools',
-    color: '#f05032'
-  },
-  {
-    name: 'GitLab',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/gitlab/gitlab-original.svg',
-    category: 'Tools',
-    color: '#fc6d26'
-  },
-  {
-    name: 'GitLab CI/CD',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/gitlab/gitlab-original.svg',
-    category: 'Tools',
-    color: '#fc6d26'
-  },
-  {
-    name: 'GitHub',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/github/github-original.svg',
-    category: 'Tools',
-    color: '#f0f8ff4d'
-  },
-  {
-    name: 'Docker',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/docker/docker-original.svg',
-    category: 'Tools',
-    color: '#2496ed'
-  },
-  {
-    name: 'Vite',
-    icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vitejs/vitejs-original.svg',
-    category: 'Tools',
-    color: '#ab4bfe'
-  },
-])
+const devicon = (path: string) => `https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/${path}`
 
-const visible = ref(false)
-
-onMounted(() => {
-  setTimeout(() => {
-    visible.value = true
-  }, 100)
-})
+// Orden pensado para el diseño en 2 columnas: filas de igual alto
+// (Frontend junto a Herramientas, Backend junto a Base de datos).
+const groups: { label: string; columns: number; items: LogoItem[] }[] = [
+  {
+    label: 'Frontend',
+    columns: 4,
+    items: [
+      { name: 'HTML', icon: devicon('html5/html5-original.svg') },
+      { name: 'CSS3', icon: devicon('css3/css3-original.svg') },
+      { name: 'TypeScript', icon: devicon('typescript/typescript-original.svg') },
+      { name: 'JavaScript', icon: devicon('javascript/javascript-original.svg') },
+      { name: 'Vue.js', icon: devicon('vuejs/vuejs-original.svg') },
+      { name: 'React', icon: devicon('react/react-original.svg') },
+      { name: 'Nuxt', icon: devicon('nuxtjs/nuxtjs-original.svg') },
+      { name: 'Tailwind', icon: devicon('tailwindcss/tailwindcss-original.svg') },
+    ],
+  },
+  {
+    label: 'Herramientas',
+    columns: 3,
+    items: [
+      { name: 'Git', icon: devicon('git/git-original.svg') },
+      { name: 'GitLab', icon: devicon('gitlab/gitlab-original.svg') },
+      { name: 'GitLab CI/CD', icon: devicon('gitlab/gitlab-original.svg') },
+      { name: 'GitHub', icon: devicon('github/github-original.svg'), invert: true },
+      { name: 'Docker', icon: devicon('docker/docker-original.svg') },
+      { name: 'Vite', icon: devicon('vitejs/vitejs-original.svg') },
+    ],
+  },
+  {
+    label: 'Backend',
+    columns: 3,
+    items: [
+      { name: 'Python', icon: devicon('python/python-original.svg') },
+      { name: 'FastAPI', icon: devicon('fastapi/fastapi-original.svg') },
+      { name: 'Java', icon: devicon('java/java-original.svg') },
+    ],
+  },
+  {
+    label: 'Base de datos',
+    columns: 2,
+    items: [
+      { name: 'MySQL', icon: devicon('mysql/mysql-original.svg') },
+      { name: 'PostgreSQL', icon: devicon('postgresql/postgresql-original.svg') },
+    ],
+  },
+]
 </script>
 
 <template>
-
-
   <section class="tech-stack-section" id="stack" ref="sectionRef" :class="{'visible': StackVisible}">
     <!-- Línea animada con scroll -->
     <div class="linea-container" >
@@ -150,116 +71,26 @@ onMounted(() => {
 
     <div class="container">
       <!-- Header principal -->
-      <div class="header" :class="{ visible }">
+      <div class="header" :class="{ visible: StackVisible }">
         <h2 class="title">Tech Stack</h2>
         <p class="subtitle">
           Tecnologías que domino y utilizo en mis proyectos
         </p>
       </div>
 
-      <!-- BACKEND -->
-      <div class="tech-category">
-        <h3 class="tech-title">Backend</h3>
-        <div class="tech-grid tech-grid-small">
-          <div
-            v-for="(tech, index) in techs.filter(t => t.category === 'Backend')"
-            :key="tech.name"
-            class="tech-card"
-            :class="{ visible }"
-            :style="{ 
-              transitionDelay: `${index * 100}ms`,
-              '--tech-color': tech.color
-            }"
-          >
-            <div class="card-glow"></div>
-            <div class="card-content">
-              <img class="tech-icon" :src="tech.icon" :alt="tech.name" />
-              <h3 class="tech-name">{{ tech.name }}</h3>
-            </div>
-            <div class="hover-indicator"></div>
-          </div>
-        </div>
+      <!-- Una carta por área, cada una con su rejilla de logos en 3D -->
+      <div class="stack-cards">
+        <article
+          v-for="(group, index) in groups"
+          :key="group.label"
+          class="stack-card"
+          :class="{ visible: StackVisible }"
+          :style="{ '--i': index }"
+        >
+          <h3 class="stack-card__title">{{ group.label }}</h3>
+          <LogoGrid :items="group.items" :columns="group.columns" :label="`Tecnologías de ${group.label}`" />
+        </article>
       </div>
-
-      <!-- FRONTEND -->
-      <div class="tech-category">
-        <h3 class="tech-title">Frontend</h3>
-        <div class="tech-grid tech-grid-horizontal">
-          <div
-            v-for="(tech, index) in techs.filter(t => t.category === 'Frontend')"
-            :key="tech.name"
-            class="tech-card"
-            :class="{ visible }"
-            :style="{
-              transitionDelay: `${index * 100}ms`,
-              '--tech-color': tech.color
-            }"
-          >
-            <div class="card-glow"></div>
-            <div class="card-content">
-              <img class="tech-icon" :src="tech.icon" :alt="tech.name" />
-              <h3 class="tech-name">{{ tech.name }}</h3>
-            </div>
-            <div class="hover-indicator"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TOOLS -->
-      <div class="tech-category">
-        <h3 class="tech-title">Herramientas</h3>
-        <div class="tech-grid tech-grid-horizontal">
-          <div
-            v-for="(tech, index) in techs.filter(t => t.category === 'Tools')"
-            :key="tech.name"
-            class="tech-card"
-            :class="{ visible }"
-            :style="{ 
-              transitionDelay: `${index * 100}ms`,
-              '--tech-color': tech.color
-            }"
-          >
-            <div class="card-glow"></div>
-            <div class="card-content">
-              <img 
-                class="tech-icon" 
-                :src="tech.icon" 
-                :alt="tech.name"
-                :style="{
-                  filter: ['GitHub', 'Make'].includes(tech.name) ? 'invert(1) brightness(2)' : 'none'
-                }"
-              />
-              <h3 class="tech-name">{{ tech.name }}</h3>
-            </div>
-            <div class="hover-indicator"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- DATABASE -->
-      <div class="tech-category tech-category-database" v-if="techs.filter(t => t.category === 'Database').length > 0">
-        <h3 class="tech-title">Base de datos</h3>
-        <div class="tech-grid tech-grid-small">
-          <div
-            v-for="(tech, index) in techs.filter(t => t.category === 'Database')"
-            :key="tech.name"
-            class="tech-card"
-            :class="{ visible }"
-            :style="{ 
-              transitionDelay: `${index * 100}ms`,
-              '--tech-color': tech.color
-            }"
-          >
-            <div class="card-glow"></div>
-            <div class="card-content">
-              <img class="tech-icon" :src="tech.icon" :alt="tech.name" />
-              <h3 class="tech-name">{{ tech.name }}</h3>
-            </div>
-            <div class="hover-indicator"></div>
-          </div>
-        </div>
-      </div>
-
     </div>
   </section>
 </template>
@@ -379,224 +210,68 @@ onMounted(() => {
   transition-delay: 150ms;
 }
 
-/* Grid de tecnologías */
-.tech-grid {
+/* === Cartas por área === */
+.stack-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); 
-  gap: 1rem;
-  padding: 1.5rem;
-  background: rgba(30, 41, 59, 0.5);
-  border: 1px solid #475569;
-  border-radius: 1rem; 
-  margin-bottom: 0;
-  transition: border-color 0.3s ease;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
 }
-.tech-grid:hover {
-  border-color: #64748b; 
-}
-.tech-grid-horizontal {
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(3, auto);
-  grid-auto-flow: column;
-  padding: 2rem;
-  background: rgba(30, 41, 59, 0.5);
-  backdrop-filter: blur(10px);
-  border: 1px solid #475569;
+
+.stack-card {
+  padding: 1.5rem 2rem 2.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 1rem;
-}
-
-/* Tarjetas de tecnología */
-.tech-card {
-  position: relative;
-  backdrop-filter: none; 
-  padding: 1rem;
-  cursor: pointer;
-  overflow: hidden;
+  background: #171717;
   opacity: 0;
-  transform: translateY(40px);
-  transition: all 0.5s ease;
-  border-radius: 0.5rem; 
+  transform: translateY(24px);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s ease;
+  transition-delay: calc(var(--i) * 100ms);
 }
 
-.tech-title {
-  font-size: 1.65rem;
+.stack-card.visible {
+  opacity: 1;
+  transform: none;
+}
+
+.stack-card__title {
+  margin: 0 0 1.5rem;
+  font-size: 1.25rem;
   font-weight: 600;
   color: white;
-  margin-bottom: 1.9rem;
-  text-align: center;
-  opacity: 0;
-  transform: translateY(-20px);
-  transition: all 0.5s ease;
 }
 
-.visible .tech-title {
-  opacity: 1;
-  transform: translateY(0);
+@media (max-width: 900px) {
+  .stack-cards {
+    grid-template-columns: 1fr;
+    max-width: 640px;
+    margin: 0 auto;
+  }
 }
 
-.tech-card.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.tech-card:hover {
-  transform: translateY(-8px) scale(1);
-  border-color: #64748b;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-}
-
-/* Efecto de brillo */
-.card-glow {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, var(--tech-color), transparent);
-  opacity: 0;
-  border-radius: 1rem;
-  transition: opacity 0.5s ease;
-}
-
-.tech-card:hover .card-glow {
-  opacity: 0.15;
-}
-
-/* Contenido de la tarjeta */
-.card-content {
-  position: relative;
-  z-index: 10;
-  text-align: center;
-}
-
-.tech-icon {
-  width: 3.5rem;
-  height: 3.5rem;
-  object-fit: contain;
-  transition: transform 0.3s ease;
-}
-
-.tech-card:hover .tech-icon {
-  transform: scale(1.1);
-}
-
-.tech-name {
-  font-size: 1rem;
-  font-weight: 600;
-  color: white;
-  margin-top: 0.5rem;
-}
-
-.tech-category {
-  display: inline-block;
-  padding: 0.375rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: white;
-  background: var(--tech-color);
-}
-
-/* Indicador de hover */
-.hover-indicator {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--tech-color);
-  border-radius: 0 0 1rem 1rem;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.tech-card:hover .hover-indicator {
-  opacity: 1;
-}
-
-/* Stats Grid */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 2rem;
-  margin-top: 4rem;
-}
-
-.stat-item {
-  text-align: center;
-  opacity: 0;
-  transform: translateY(40px);
-  transition: all 0.7s ease;
-}
-
-.stat-item.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.stat-item:nth-child(1) { transition-delay: 500ms; }
-.stat-item:nth-child(2) { transition-delay: 600ms; }
-.stat-item:nth-child(3) { transition-delay: 700ms; }
-
-.stat-number {
-  font-size: 2.5rem;
-  font-weight: 700;
-  margin-bottom: 0.5rem;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.stat-purple {
-  background: linear-gradient(135deg, #a78bfa, #ec4899);
-}
-
-.stat-blue {
-  background: linear-gradient(135deg, #60a5fa, #22d3ee);
-}
-
-.stat-green {
-  background: linear-gradient(135deg, #4ade80, #10b981);
-}
-
-.stat-label {
-  color: #94a3b8;
-  font-size: 1rem;
-}
-
-/* Responsive */
 @media (max-width: 768px) {
   .title {
     font-size: 2rem;
   }
-  
+
   .subtitle {
     font-size: 1rem;
   }
-  
-  .tech-grid {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 1rem;
-  }
-  
-  .tech-card {
-    padding: 1.5rem 1rem;
-  }
-  
-  .tech-icon {
-    font-size: 2.5rem;
-  }
-  
-  .stat-number {
-    font-size: 2rem;
+
+  .stack-card {
+    padding: 1.25rem 1.25rem 1.75rem;
   }
 }
 
-@media (max-width: 480px) {
-  .tech-grid {
-    grid-template-columns: 1fr;
+@media (prefers-reduced-motion: reduce) {
+  .stack-card {
+    transform: none;
+    transition: opacity 0.3s ease;
   }
-  
-  .stats-grid {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
+
+  .blob {
+    animation: none;
   }
 }
 </style>
