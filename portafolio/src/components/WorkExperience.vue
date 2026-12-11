@@ -4,10 +4,12 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import {
   faCalendarDays,
   faCheck,
-  faChevronDown,
   faLocationDot,
 } from '@fortawesome/free-solid-svg-icons'
 import CurvedCarousel from './ui/CurvedCarousel.vue'
+import CardContainer from './ui/card-3d/CardContainer.vue'
+import CardBody from './ui/card-3d/CardBody.vue'
+import CardItem from './ui/card-3d/CardItem.vue'
 import { useRevealOnScroll } from '../composables/useRevealOnScroll'
 
 interface Experience {
@@ -66,7 +68,7 @@ const experiences: Experience[] = [
       'Bases de datos: operaciones CRUD sobre MySQL.',
       'Despliegue: frontend en Vercel y backend en Railway, separación de entornos y uso básico de Docker.',
     ],
-    technologies: ['Vue.js', 'React', 'TypeScript', 'Python', 'FastAPI', 'Java', 'PHP', 'MySQL', 'Docker', 'Git'],
+    technologies: ['Vue.js', 'React', 'TypeScript', 'Python', 'Java', 'MySQL', 'Docker', 'Git'],
   },
   {
     position: 'Desarrollador Full Stack',
@@ -87,6 +89,34 @@ const experiences: Experience[] = [
   },
 ]
 
+// Logo y color de marca de cada tecnología: los mismos que en la sección Stack.
+const devicon = (path: string) => `https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/${path}`
+const TECH: Record<string, { icon?: string; color: string }> = {
+  'Vue.js': { icon: devicon('vuejs/vuejs-original.svg'), color: '#42b883' },
+  Nuxt: { icon: devicon('nuxtjs/nuxtjs-original.svg'), color: '#00dc82' },
+  React: { icon: devicon('react/react-original.svg'), color: '#61dafb' },
+  TypeScript: { icon: devicon('typescript/typescript-original.svg'), color: '#3178c6' },
+  Python: { icon: devicon('python/python-original.svg'), color: '#4b8bbe' },
+  FastAPI: { icon: devicon('fastapi/fastapi-original.svg'), color: '#14b8a6' },
+  Java: { icon: devicon('java/java-original.svg'), color: '#f89820' },
+  PHP: { icon: devicon('php/php-original.svg'), color: '#777bb4' },
+  Selenium: { icon: devicon('selenium/selenium-original.svg'), color: '#43b02a' },
+  MySQL: { icon: devicon('mysql/mysql-original.svg'), color: '#4f9cc8' },
+  PostgreSQL: { icon: devicon('postgresql/postgresql-original.svg'), color: '#5b8fc7' },
+  Docker: { icon: devicon('docker/docker-original.svg'), color: '#2496ed' },
+  Git: { icon: devicon('git/git-original.svg'), color: '#f05032' },
+  // Sin logo en devicon: un punto con su color.
+  JWT: { color: '#d63aff' },
+  Microfrontends: { color: '#44a2ff' },
+}
+const techInfo = (name: string) => TECH[name] ?? { color: '#a3a3a3' }
+
+/** "Frontend: interfaces…" → ['Frontend', 'interfaces…']; sin etiqueta → ['', texto]. */
+function splitLead(text: string): [string, string] {
+  const i = text.indexOf(':')
+  return i > 0 && i <= 40 ? [text.slice(0, i), text.slice(i + 1).trim()] : ['', text]
+}
+
 const isCurrent = (exp: Experience) => exp.period.includes('Actualidad')
 
 /** "04/2025 - 10/2025" → { start: '04/2025', end: '10/2025' } */
@@ -106,10 +136,6 @@ const describe = (exp: Experience) => `${exp.position} en ${exp.company}`
 // Arranca en la experiencia actual, la más relevante; si no hay, en la más reciente.
 const currentIndex = experiences.findIndex(isCurrent)
 const active = ref(currentIndex === -1 ? experiences.length - 1 : currentIndex)
-
-// "Ver más detalles" comparte estado entre tarjetas: si se abre en una, las
-// demás llegan abiertas al navegar y se pueden comparar sin desplegar cada una.
-const showDetails = ref(false)
 
 const carousel = ref<{ intro: (from?: number) => void } | null>(null)
 
@@ -187,83 +213,78 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
         </div>
       </template>
 
-      <template #default="{ item: exp, index, active: isActive }">
-        <article class="xp-card" :class="{ 'is-active': isActive }">
-          <header class="xp-card__head">
-            <span class="xp-card__logo" aria-hidden="true">
-              <img
-                :src="exp.logo"
-                alt=""
-                width="40"
-                height="40"
-                loading="lazy"
-                decoding="async"
-                draggable="false"
-              >
-            </span>
-            <div class="xp-card__heading">
-              <h3 class="xp-card__role">{{ exp.position }}</h3>
-              <p class="xp-card__company">{{ exp.company }}</p>
-            </div>
-          </header>
-
-          <ul class="xp-card__meta">
-            <li>
-              <FontAwesomeIcon :icon="faCalendarDays" class="xp-card__icon" />
-              <span>
-                <time :datetime="toISO(splitPeriod(exp.period).start)">{{ splitPeriod(exp.period).start }}</time>
-                <span aria-hidden="true"> — </span>
-                <span class="xp-sr-only"> a </span>
-                <span v-if="isCurrent(exp)" class="xp-card__now">Actualidad</span>
-                <time v-else :datetime="toISO(splitPeriod(exp.period).end)">{{ splitPeriod(exp.period).end }}</time>
+      <template #default="{ item: exp, active: isActive }">
+        <!-- La misma tarjeta 3D de Proyectos, con menos inclinación: aquí se lee
+             más texto. Los logros van abiertos: son el contenido principal. -->
+        <CardContainer :sensitivity="70" class="xp-card-wrap">
+          <CardBody class="xp-card" :class="{ 'is-active': isActive }">
+            <CardItem as="header" :translate-z="40" class="xp-card__head">
+              <span class="xp-card__logo" aria-hidden="true">
+                <img
+                  :src="exp.logo"
+                  alt=""
+                  width="40"
+                  height="40"
+                  loading="lazy"
+                  decoding="async"
+                  draggable="false"
+                >
               </span>
-            </li>
-            <li>
-              <FontAwesomeIcon :icon="faLocationDot" class="xp-card__icon" />
-              <span>{{ exp.location }}</span>
-            </li>
-            <li class="xp-card__mode">{{ exp.typeLabel }}</li>
-          </ul>
+              <div class="xp-card__heading">
+                <h3 class="xp-card__role">{{ exp.position }}</h3>
+                <p class="xp-card__company">{{ exp.company }}</p>
+              </div>
+            </CardItem>
 
-          <p class="xp-card__desc">{{ exp.description }}</p>
+            <ul class="xp-card__meta">
+              <li>
+                <FontAwesomeIcon :icon="faCalendarDays" class="xp-card__icon" />
+                <span>
+                  <time :datetime="toISO(splitPeriod(exp.period).start)">{{ splitPeriod(exp.period).start }}</time>
+                  <span aria-hidden="true"> — </span>
+                  <span class="xp-sr-only"> a </span>
+                  <span v-if="isCurrent(exp)" class="xp-card__now">Actualidad</span>
+                  <time v-else :datetime="toISO(splitPeriod(exp.period).end)">{{ splitPeriod(exp.period).end }}</time>
+                </span>
+              </li>
+              <li>
+                <FontAwesomeIcon :icon="faLocationDot" class="xp-card__icon" />
+                <span>{{ exp.location }}</span>
+              </li>
+              <li class="xp-card__mode">{{ exp.typeLabel }}</li>
+            </ul>
 
-          <ul class="xp-card__tech" aria-label="Tecnologías">
-            <li v-for="tech in exp.technologies" :key="tech">{{ tech }}</li>
-          </ul>
+            <p class="xp-card__desc">{{ exp.description }}</p>
 
-          <!-- En el DOM el botón va antes que los logros (patrón disclosure de
-               WAI-ARIA: el lector de pantalla anuncia el botón y luego lo que
-               despliega). En pantalla, `order` lo pinta al pie: los logros se
-               abren encima y el botón no salta aunque las tarjetas igualen su
-               altura con la más alta. -->
-          <div class="xp-card__footer">
-            <button
-              type="button"
-              class="xp-card__toggle"
-              :aria-expanded="showDetails"
-              :aria-controls="`xp-detalles-${index}`"
-              @click="showDetails = !showDetails"
-            >
-              {{ showDetails ? 'Ver menos' : 'Ver más detalles' }}
-              <FontAwesomeIcon
-                :icon="faChevronDown"
-                class="xp-card__chevron"
-                :class="{ 'is-open': showDetails }"
-              />
-            </button>
-          </div>
-
-          <div :id="`xp-detalles-${index}`" class="xp-card__details" :class="{ 'is-open': showDetails }">
-            <div class="xp-card__details-inner">
+            <div class="xp-card__block">
+              <h4 class="xp-card__label">Logros clave</h4>
               <ul class="xp-card__achievements">
-                <li v-for="achievement in exp.achievements" :key="achievement">
+                <li v-for="[lead, body] in exp.achievements.map(splitLead)" :key="lead + body">
                   <FontAwesomeIcon :icon="faCheck" class="xp-card__check" />
-                  <span>{{ achievement }}</span>
+                  <span><strong v-if="lead" class="xp-card__lead">{{ lead }}:</strong> {{ body }}</span>
                 </li>
               </ul>
             </div>
-          </div>
-        </article>
+
+            <!-- Al pie, como en Proyectos; el color de marca va en el logo y un borde tenue. -->
+            <CardItem as="ul" :translate-z="20" class="xp-card__tech" aria-label="Tecnologías">
+              <li v-for="tech in exp.technologies" :key="tech" :style="{ '--brand': techInfo(tech).color }">
+                <img
+                  v-if="techInfo(tech).icon"
+                  :src="techInfo(tech).icon"
+                  alt=""
+                  width="16"
+                  height="16"
+                  loading="lazy"
+                  decoding="async"
+                  draggable="false"
+                >
+                <span v-else class="xp-card__tech-dot" aria-hidden="true"></span>
+                {{ tech }}
+              </li>
+            </CardItem>
+          </CardBody>
+        </CardContainer>
       </template>
     </CurvedCarousel>
   </section>
@@ -544,19 +565,25 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   text-wrap: balance;
 }
 
-/* === TARJETA === */
+/* === TARJETA ===
+ * Misma superficie que Proyectos (#171717 y borde blanco tenue): gris neutro
+ * que se separa del fondo negro. El azul queda para el cargo y la tarjeta
+ * activa, así marca jerarquía en vez de teñirlo todo. */
+.xp-card-wrap {
+  min-width: 0;
+}
+
 .xp-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
-  padding: 1.75rem;
-  border-radius: 1.25rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  /* Superficie casi opaca: el texto mantiene el contraste sobre cualquier fondo. */
-  background: linear-gradient(160deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.96));
+  gap: 1rem;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #171717;
   box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.9);
-  color: #cbd5e1;
+  color: #d4d4d4;
   text-align: left;
   transition: border-color 0.4s ease, box-shadow 0.4s ease;
 }
@@ -575,9 +602,9 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 }
 
 .xp-card.is-active {
-  border-color: rgba(68, 162, 255, 0.45);
+  border-color: rgba(68, 162, 255, 0.35);
   box-shadow:
-    0 30px 80px -34px rgba(68, 162, 255, 0.45),
+    0 30px 80px -40px rgba(68, 162, 255, 0.35),
     0 24px 60px -28px rgba(0, 0, 0, 0.9);
 }
 
@@ -588,16 +615,16 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 .xp-card__head {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.9rem;
 }
 
 .xp-card__logo {
   flex: none;
   display: grid;
   place-items: center;
-  width: 3.25rem;
-  height: 3.25rem;
-  padding: 0.4rem;
+  width: 3rem;
+  height: 3rem;
+  padding: 0.35rem;
   border-radius: 0.75rem;
   background: white;
 }
@@ -614,7 +641,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
 .xp-card__role {
   margin: 0;
-  font-size: clamp(1.15rem, 2.2vw, 1.4rem);
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
   font-weight: 700;
   line-height: 1.25;
   color: #44a2ff;
@@ -622,22 +649,22 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 }
 
 .xp-card__company {
-  margin: 0.25rem 0 0;
+  margin: 0.2rem 0 0;
   font-size: 0.95rem;
-  font-weight: 500;
-  color: #e2e8f0;
+  font-weight: 600;
+  color: #fafafa;
 }
 
 .xp-card__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.1rem;
+  gap: 0.4rem 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.875rem;
-  color: #94a3b8;
+  font-size: 0.85rem;
+  color: #a3a3a3;
 }
 
 .xp-card__meta li {
@@ -648,7 +675,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
 .xp-card__icon {
   flex: none;
-  color: #60a5fa;
+  color: #a3a3a3;
 }
 
 .xp-card__now {
@@ -669,140 +696,41 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 }
 
 .xp-card__meta .xp-card__mode {
-  padding: 0.2rem 0.6rem;
-  border-radius: 0.375rem;
-  border: 1px solid rgba(59, 130, 246, 0.35);
-  background: rgba(59, 130, 246, 0.1);
-  color: #93c5fd;
-  font-size: 0.75rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e5e5e5;
+  font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .xp-card__desc {
   margin: 0;
-  font-size: 1rem;
-  line-height: 1.7;
-  color: #cbd5e1;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #d4d4d4;
   text-wrap: pretty;
 }
 
-.xp-card__tech {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.xp-card__block {
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.xp-card__tech li {
-  padding: 0.3rem 0.7rem;
-  border-radius: 0.375rem;
-  border: 1px solid rgba(68, 162, 255, 0.3);
-  background: rgba(68, 162, 255, 0.1);
-  color: #60a5fa;
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-/* margin-top: auto alinea el botón al pie en todas las tarjetas (misma altura);
- * order: 1 lo pinta después de los logros, que en el DOM le siguen. Los logros
- * no tienen nada enfocable, así que el orden de tabulación no cambia. */
-.xp-card__footer {
-  order: 1;
-  margin-top: auto;
-  padding-top: 1.1rem;
-  border-top: 1px solid rgba(71, 85, 105, 0.5);
-}
-
-/* Acción secundaria dentro de la tarjeta: estilo "ghost" con contraste AA. */
-.xp-card__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-height: 2.75rem;
-  padding: 0.65rem 1.3rem;
-  border-radius: 999px;
-  border: 1px solid rgba(68, 162, 255, 0.45);
-  background: rgba(68, 162, 255, 0.12);
-  color: #93c5fd;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
-}
-
-.xp-card__toggle:hover {
-  border-color: #44a2ff;
-  background: rgba(68, 162, 255, 0.22);
-  color: #fff;
-  animation: jello-boton 0.9s both;
-}
-
-.xp-card__toggle:focus-visible {
-  outline: 2px solid #44a2ff;
-  outline-offset: 3px;
-}
-
-/* El mismo jello de "Ver en GitHub" en Proyectos, sobre translateY(-2px). */
-@keyframes jello-boton {
-  0% { transform: translateY(-2px) scale3d(1, 1, 1); }
-  30% { transform: translateY(-2px) scale3d(1.25, 0.75, 1); }
-  40% { transform: translateY(-2px) scale3d(0.75, 1.25, 1); }
-  50% { transform: translateY(-2px) scale3d(1.15, 0.85, 1); }
-  65% { transform: translateY(-2px) scale3d(0.95, 1.05, 1); }
-  75% { transform: translateY(-2px) scale3d(1.05, 0.95, 1); }
-  100% { transform: translateY(-2px) scale3d(1.05, 1.05, 1); }
-}
-
-.xp-card__chevron {
+.xp-card__label {
+  margin: 0 0 0.7rem;
   font-size: 0.75rem;
-  transition: transform 0.3s ease;
-}
-
-.xp-card__chevron.is-open {
-  transform: rotate(180deg);
-}
-
-/* Desplegable con grid 0fr → 1fr; visibility lo saca del árbol de
- * accesibilidad y del orden de tabulación mientras está cerrado. */
-.xp-card__details {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  visibility: hidden;
-  margin-top: -1.1rem; /* compensa el gap de la tarjeta mientras está cerrado */
-  transition:
-    grid-template-rows 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.3s ease,
-    margin-top 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-    visibility 0s linear 0.45s;
-}
-
-.xp-card__details.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  visibility: visible;
-  margin-top: 0;
-  transition:
-    grid-template-rows 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.3s ease 0.1s,
-    margin-top 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-    visibility 0s;
-}
-
-.xp-card__details-inner {
-  min-height: 0;
-  overflow: hidden;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a3a3a3;
 }
 
 .xp-card__achievements {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.55rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -810,15 +738,61 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
 .xp-card__achievements li {
   display: flex;
-  gap: 0.7rem;
-  line-height: 1.6;
-  color: #cbd5e1;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #d4d4d4;
 }
 
 .xp-card__check {
   flex: none;
-  margin-top: 0.35em;
-  color: #4ade80;
+  margin-top: 0.4em;
+  font-size: 0.8em;
+  color: #44a2ff;
+}
+
+/* La etiqueta en negrita ("Frontend:", "Sistema F-165:") permite leer en diagonal. */
+.xp-card__lead {
+  font-weight: 700;
+  color: #fafafa;
+}
+
+/* margin-top: auto deja las tecnologías al pie en todas las tarjetas (misma altura). */
+.xp-card__tech {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: auto 0 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  list-style: none;
+}
+
+.xp-card__tech li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
+  background: color-mix(in srgb, var(--brand) 8%, #0f0f0f);
+  color: #e5e5e5;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.xp-card__tech img {
+  width: 1rem;
+  height: 1rem;
+  object-fit: contain;
+}
+
+.xp-card__tech-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--brand);
 }
 
 .xp-sr-only {
@@ -865,27 +839,27 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   }
 
   .xp-card {
-    gap: 0.95rem;
-    padding: 1.25rem;
-    border-radius: 1rem;
-  }
-
-  .xp-card__details {
-    margin-top: -0.95rem;
+    gap: 0.85rem;
+    padding: 1.15rem;
+    border-radius: 0.9rem;
   }
 
   .xp-card__logo {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 2.6rem;
+    height: 2.6rem;
   }
 
   .xp-card__role {
-    font-size: 1.125rem;
+    font-size: 1.1rem;
+  }
+
+  .xp-card__achievements li {
+    font-size: 0.875rem;
   }
 
   .xp-card__tech li {
     font-size: 0.75rem;
-    padding: 0.25rem 0.55rem;
+    padding: 0.25rem 0.5rem;
   }
 }
 
@@ -896,15 +870,8 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
   .header,
   .xp-carousel,
-  .linea-scroll,
-  .xp-card__details,
-  .xp-card__details.is-open,
-  .xp-card__chevron {
+  .linea-scroll {
     transition: none;
-  }
-
-  .xp-card__toggle:hover {
-    animation: none;
   }
 }
 </style>
