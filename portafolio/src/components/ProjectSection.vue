@@ -4,6 +4,7 @@ import { useRevealOnScroll } from '../composables/useRevealOnScroll'
 import CardContainer from './ui/card-3d/CardContainer.vue'
 import CardBody from './ui/card-3d/CardBody.vue'
 import CardItem from './ui/card-3d/CardItem.vue'
+import InteractiveHoverButton from './ui/InteractiveHoverButton.vue'
 
 const sectionRef = ref(null)
 const { isVisible: ProjectVisible } = useRevealOnScroll(sectionRef)
@@ -143,16 +144,14 @@ const projects = ref([
                       </li>
                     </CardItem>
                     <CardItem :translate-z="20" class="project-action">
-                      <a
+                      <InteractiveHoverButton
                         v-if="project.githubRepositorie"
                         :href="project.githubRepositorie"
+                        text="Ver en GitHub"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="project-repo"
-                      >
-                        Ver en GitHub <span class="project-repo__arrow" aria-hidden="true">→</span>
-                      </a>
-                      <span v-else class="project-repo is-disabled">
+                      />
+                      <span v-else class="project-repo-off">
                         {{ project.status === 'in-progress' ? 'Repositorio pronto' : 'Código privado' }}
                       </span>
                     </CardItem>
@@ -345,40 +344,18 @@ const projects = ref([
 .project-action {
   margin-left: auto;
 }
-.project-repo {
+/* Sin repositorio público: misma forma que el botón, sin interacción. */
+.project-repo-off {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
   min-height: 2.75rem;
-  padding: 0 1.1rem;
-  border-radius: 0.75rem;
-  background: #44a2ff;
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
-}
-.project-repo:hover {
-  background: #4892f3;
-  box-shadow: 0 8px 20px rgba(68, 162, 255, 0.35);
-}
-.project-repo:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
-.project-repo__arrow {
-  transition: transform 0.2s ease;
-}
-.project-repo:hover .project-repo__arrow {
-  transform: translateX(3px);
-}
-.project-repo.is-disabled {
-  background: rgba(148, 163, 184, 0.12);
+  padding: 0 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
   color: #94a3b8;
-  box-shadow: none;
-  cursor: default;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 @media (max-width: 1024px) {
@@ -407,9 +384,7 @@ const projects = ref([
 
 @media (prefers-reduced-motion: reduce) {
   .project-card,
-  .project-media img,
-  .project-repo,
-  .project-repo__arrow {
+  .project-media img {
     transition: none;
   }
   .status-badge::before {
