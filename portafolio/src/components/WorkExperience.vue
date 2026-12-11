@@ -323,6 +323,9 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 
 /* === SECCIÓN Y FONDO === */
 .experience-section {
+  /* Acento de bordes y línea de tiempo: "gradient-blue-cyan" de la paleta.
+   * Va del azul del sitio (#44a2ff) al cian, sin el morado de antes. */
+  --xp-gradient: linear-gradient(89deg, #1c58a4 -11.42%, #00ccde 187.94%);
   position: relative;
   padding: 5rem 0;
   overflow: hidden; /* el escenario ocupa todo el ancho: nada de scroll horizontal */
@@ -448,7 +451,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
 .xp-timeline__fill {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #44a2ff, #7d4af5);
+  background: var(--xp-gradient);
   transform-origin: left center;
   transform: scaleX(var(--xp-progress));
 }
@@ -472,7 +475,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   box-shadow:
     0 0 0 2px rgba(68, 162, 255, 0.35),
     0 0 16px rgba(68, 162, 255, 0.7),
-    0 0 32px rgba(125, 74, 245, 0.45);
+    0 0 32px rgba(0, 204, 222, 0.4);
   transform: translate(-50%, -50%);
 }
 
@@ -588,23 +591,28 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   transition: border-color 0.4s ease, box-shadow 0.4s ease;
 }
 
-/* Filo iluminado en la tarjeta activa. */
+/* Borde con el degradado en la tarjeta activa: la máscara deja solo un anillo
+ * de 1px justo encima del borde neutro, así aparece y se va con un fundido. */
 .xp-card::before {
   content: '';
   position: absolute;
-  top: -1px;
-  left: 12%;
-  right: 12%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #44a2ff, #7d4af5, transparent);
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--xp-gradient);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.4s ease;
 }
 
 .xp-card.is-active {
-  border-color: rgba(68, 162, 255, 0.35);
   box-shadow:
-    0 30px 80px -40px rgba(68, 162, 255, 0.35),
+    0 30px 80px -40px rgba(0, 204, 222, 0.22),
     0 24px 60px -28px rgba(0, 0, 0, 0.9);
 }
 
