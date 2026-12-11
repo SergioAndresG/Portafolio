@@ -1,4 +1,23 @@
-  <template>
+<script setup lang="ts">
+import { ref } from 'vue'
+import LineShadowText from './ui/LineShadowText.vue'
+
+// La sombra de líneas está en "Software"; al pasar el cursor se mueve a "Desarrollador".
+const swapped = ref(false)
+
+function onEnter(e: PointerEvent) {
+  if (e.pointerType === 'mouse') swapped.value = true
+}
+function onLeave(e: PointerEvent) {
+  if (e.pointerType === 'mouse') swapped.value = false
+}
+// En táctil no hay hover: cada toque alterna la palabra resaltada.
+function onDown(e: PointerEvent) {
+  if (e.pointerType !== 'mouse') swapped.value = !swapped.value
+}
+</script>
+
+<template>
 
 
 
@@ -13,7 +32,11 @@
       </svg>
       
       <h2 class="nombre-solido corben" >GARCIA</h2>
-      <p class="dev">Desarrollador de Software</p>
+      <p class="dev" @pointerenter="onEnter" @pointerleave="onLeave" @pointerdown="onDown">
+        <LineShadowText shadow-color="#fafafa" :active="swapped">Desarrollador</LineShadowText>
+        de
+        <LineShadowText shadow-color="#fafafa" :active="!swapped">Software</LineShadowText>
+      </p>
       <div class="redes-container">
         <a href="https://www.linkedin.com/in/sergio-garcia-232b86335/">
           <font-awesome-icon :icon="['fab', 'linkedin']" />      
@@ -125,11 +148,6 @@
   transition: all 0.3s ease-in-out;
 }
 
-.dev:hover{
-  text-shadow: 0 0 5px #616161;
-  color: #d0d0d0;
-  scale: 1.03;
-}
 
 /* === REDES SOCIALES === */
 .redes-container {
