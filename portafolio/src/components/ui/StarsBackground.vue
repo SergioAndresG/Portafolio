@@ -80,7 +80,7 @@ onMounted(() => {
   // Ancho para cubrir la pantalla también al girar el dispositivo;
   // la cantidad se ajusta a ese ancho para mantener la densidad del original.
   const width = Math.max(window.innerWidth, screen.width, screen.height)
-  const density = (width + MARGIN) / 4000
+  const density = (width + MARGIN) / 9000
   layers.value = [
     { size: 1, count: 1000, duration: props.speed },
     { size: 2, count: 400, duration: props.speed * 2 },
@@ -131,8 +131,7 @@ onBeforeUnmount(() => {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  /* Gris más bajo que el original (#262626) para que el texto blanco resalte. */
-  background: radial-gradient(ellipse at bottom, #141414 0%, #000 100%);
+  background: radial-gradient(ellipse at bottom, #020202 0%, #000 100%);
 }
 
 .stars-group {
