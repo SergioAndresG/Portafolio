@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRevealOnScroll } from '../composables/useRevealOnScroll'
+import CardContainer from './ui/card-3d/CardContainer.vue'
+import CardBody from './ui/card-3d/CardBody.vue'
+import CardItem from './ui/card-3d/CardItem.vue'
 
 const sectionRef = ref(null)
 const { isVisible: ProjectVisible } = useRevealOnScroll(sectionRef)
@@ -32,6 +35,11 @@ const projectsIcons = ref({
 
 const coffeBikeImage = new URL('../assets/images/CoffeBike.png', import.meta.url).href
 const empresasImage = new URL('../assets/images/Empresas.png', import.meta.url).href
+
+// Títulos con salto natural: los \n eran para el diseño centrado anterior.
+const cleanTitle = (title: string) => title.replace(/\s*\n\s*/g, ' ').trim()
+const techNames: Record<string, string> = { iconFatApi: 'FastAPI', iconVueJs: 'Vue.js', iconTailwind: 'Tailwind CSS' }
+const techName = (key: string) => techNames[key] ?? key.replace('icon', '')
 
 const projects = ref([
     {
@@ -109,54 +117,48 @@ const projects = ref([
 
         <div class="container">
             <div class="project-grid">
-              <div v-for="project in projects" 
-              :key="project.id" 
-              class="project-wrapper">
-                <div  class="project-card" :class="{ 'in-progress': project.status === 'in-progress' }">
-                    <h3 class="project-title" :style="{ 'white-space': 'pre-wrap' }">{{ project.title }}</h3>
-                    <div class="project-icon">
-                        <span v-if="project.status === 'in-progress'" class="status-badge">En progreso</span>
-                        <img :src="project.icon" :alt="project.title" />
-                    </div>
-                    <p class="project-description">{{ project.description }}</p>
-                    <div class="container-techs">
+              <CardContainer v-for="project in projects" :key="project.id" class="project-card-wrap">
+                <CardBody class="project-card" :class="{ 'in-progress': project.status === 'in-progress' }">
+                  <CardItem as="h3" :translate-z="50" class="project-title">{{ cleanTitle(project.title) }}</CardItem>
+                  <CardItem as="p" :translate-z="60" class="project-description">{{ project.description }}</CardItem>
+                  <CardItem :translate-z="100" class="project-media">
+                    <span v-if="project.status === 'in-progress'" class="status-badge">En progreso</span>
+                    <img :src="project.icon" :alt="`Captura de ${cleanTitle(project.title)}`" loading="lazy" decoding="async">
+                  </CardItem>
+
+                  <!-- Esquinas: tecnologías a la izquierda, repositorio a la derecha -->
+                  <div class="project-footer">
+                    <CardItem as="ul" :translate-z="20" class="project-techs" aria-label="Tecnologías">
+                      <li v-for="tech in project.techs" :key="tech">
                         <img
-                          v-for="tech in project.techs"
-                          :key="tech"
                           :src="projectsIcons[tech]"
-                          :alt="tech"
-                          :title="tech.replace('icon', '')"
-                          class="tech-icon">
-                    </div>
-               </div> 
-                <div class="button-wrapper">
-                  <a
-                    v-if="project.githubRepositorie"
-                    :href="project.githubRepositorie"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="buttom-modal"
-                  >
-                    Ver en GitHub
-                  </a>
-
-                  <button
-                    v-else-if="project.status === 'in-progress'"
-                    class="buttom-modal disabled"
-                    disabled
-                  >
-                    Repositorio pronto
-                  </button>
-
-                  <button
-                    v-else
-                    class="buttom-modal disabled"
-                    disabled
-                  >
-                    Código privado
-                  </button>
-                </div>   
-              </div>
+                          :alt="techName(tech)"
+                          :title="techName(tech)"
+                          class="tech-icon"
+                          width="32"
+                          height="32"
+                          loading="lazy"
+                          decoding="async"
+                        >
+                      </li>
+                    </CardItem>
+                    <CardItem :translate-z="20" class="project-action">
+                      <a
+                        v-if="project.githubRepositorie"
+                        :href="project.githubRepositorie"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="project-repo"
+                      >
+                        Ver en GitHub <span class="project-repo__arrow" aria-hidden="true">→</span>
+                      </a>
+                      <span v-else class="project-repo is-disabled">
+                        {{ project.status === 'in-progress' ? 'Repositorio pronto' : 'Código privado' }}
+                      </span>
+                    </CardItem>
+                  </div>
+                </CardBody>
+              </CardContainer>
             </div>
         </div>
     </section>
@@ -214,7 +216,7 @@ const projects = ref([
 .project-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr); 
-  gap: 1.3rem;
+  gap: 2rem;
   padding: 1.5rem;
   margin-bottom: 0;
   transition: border-color 0.3s ease;
@@ -227,22 +229,59 @@ const projects = ref([
   z-index: 10;
   text-align: center;
 }
-.project-icon {
+/* === Tarjeta 3D === */
+.project-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.75rem;
+  background: #050a14;
+  text-align: left;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.project-card:hover {
+  border-color: rgba(68, 162, 255, 0.35);
+  box-shadow: 0 25px 50px -12px rgba(68, 162, 255, 0.18);
+}
+.project-card.in-progress:hover {
+  border-color: rgba(245, 158, 11, 0.4);
+  box-shadow: 0 25px 50px -12px rgba(245, 158, 11, 0.15);
+}
+.project-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #44a2ff;
+  text-wrap: balance;
+}
+.project-card:hover .project-title {
+  color: #60b5ff;
+}
+.project-description {
+  margin: 0.6rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+.project-media {
   position: relative;
   width: 100%;
-  height: 240px;
-  overflow: hidden;
-  border-radius: 0.75rem;
-  margin-bottom: 1.25rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); 
+  margin-top: 1.25rem;
 }
-.project-icon img{
+.project-media img {
+  display: block;
   width: 100%;
-  height: 100%;
+  height: 240px;
   object-fit: cover;
-  transition: all 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  transform: scale(1);
-  filter: brightness(0.85) contrast(1.05);
+  border-radius: 0.75rem;
+  filter: brightness(0.9);
+  transition: filter 0.3s ease, box-shadow 0.3s ease;
+}
+.project-card:hover .project-media img {
+  filter: brightness(1);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
 }
 .status-badge {
   position: absolute;
@@ -273,241 +312,108 @@ const projects = ref([
   0%, 100% { opacity: 1; }
   50% { opacity: 0.3; }
 }
-.project-wrapper {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  padding-bottom: 36px;
-}
-/* Brillo diagonal animado */
-.project-icon::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -100%;
-  width: 50%;
-  height: 200%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.15),
-    transparent
-  );
-  transform: skewX(-25deg);
-  transition: left 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-/* Opcional: Borde brillante */
-.project-icon::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 2px solid transparent;
-  border-radius: 1rem 1rem 0 0;
-  background: linear-gradient(135deg, #44a2ff, #7d4af5) border-box;
-  -webkit-mask: 
-    linear-gradient(#fff 0 0) padding-box, 
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-.project-card:hover .project-icon::before {
-  opacity: 1;
-}
-.project-card.in-progress .project-icon::before {
-  background: linear-gradient(135deg, #f59e0b, #f97316) border-box;
-}
-.project-card {
-  position: relative;
-  border: 2px solid #475569;
-  background: rgba(30, 41, 59, 0.5);
-  backdrop-filter: blur(10px);
-  border-radius: 1rem;
-  padding: 1.25rem;
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-  z-index: 2;
-}
-.project-card:hover {
-  transform: translateY(-8px);
-}
-.project-card:hover .project-icon img {
-  transform: scale(1.1) ;
-  filter: brightness(1.05) contrast(1.1);
-}
-.project-card:hover .card-overlay {
-  opacity: 1;
-  pointer-events: auto;
-}
-.project-card:hover .project-icon::after {
-  left: 150%; /* ← El brillo cruza de izquierda a derecha */
-}
-.project-title {
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #44a2ff;
-  margin-top: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-.project-card:hover .project-title {
-  color: #60b5ff;             
-}
 
-.project-description{
-  margin: 0.75rem 0 1rem;
-  font-size: 1rem;
-  color: #cbd5e1;
-  margin-top: 0.5rem;
-  margin-bottom: 0.75rem;
-  border-bottom: solid #475569 1px;
-  padding-bottom: 0.75rem;
-  min-height: 3.5rem;
-}
-
-.container-techs{
+/* Pie: tecnologías en una esquina, repositorio en la otra. */
+.project-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
   align-items: center;
-  justify-content: center;
-  padding: 0.75rem 0;
-  margin-bottom: 0.75rem;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: auto;
+  padding-top: 1.75rem;
+  transform-style: preserve-3d;
+}
+.project-techs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .tech-icon {
-  width: 1.6rem;
-  height: 1.6rem;
-  padding: 0.5rem;                              
-  background: rgba(1, 13, 24, 0.1);         
-  border: 1px solid rgba(68, 162, 255, 0.3);  
-  border-radius: 20%;                          
-  transition: all 0.3s ease;
-  cursor: pointer;
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  padding: 0.35rem;
+  box-sizing: border-box;
+  border: 1px solid rgba(68, 162, 255, 0.3);
+  border-radius: 0.5rem;
+  background: rgba(68, 162, 255, 0.06);
 }
-.tech-icon:hover {
-  background: rgba(68, 162, 255, 0.2);
-  border-color: rgba(68, 162, 255, 0.6);
-  transform: scale(1.1) translateY(-4px);
-  box-shadow: 0 8px 16px rgba(68, 162, 255, 0.3);
+.project-action {
+  margin-left: auto;
 }
-.buttom-modal{
-  bottom: 0;
-  left: 50%;
-  position: absolute;
-  width: max-content;
-  min-width: 115px;
-  white-space: nowrap;
-  padding:  0.875rem 1.5rem;
-  border: none;
-  border-radius: 10rem;
-  font-weight: bold;
-  font-size: clamp(0.5rem, 0.9rem, 3rem);
+.project-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border-radius: 0.75rem;
+  background: #44a2ff;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
   text-decoration: none;
-  border: none;
-  background-color: #44a2ff;
-  color: white;
-  box-shadow: 0px 10px 10px rgb(60, 158, 255) inset,
-  0px 5px 10px rgba(5, 5, 5, 0.212),
-  0px -10px 10px rgb(58, 124, 255) inset;
-  cursor: pointer;
-  transition: all 0.3s ease 0.1s;
-
-  opacity: 0;
-  transform: translate(-50%, 0);
-  transition: all 0.6s cubic-bezier(0.68, -0.55, 0.256, 1.55);
-  box-shadow:  0 0 0 rgba(68, 162, 255, 0);
-  pointer-events: none;
-  z-index: 3;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
-.project-wrapper:hover .buttom-modal {
-  opacity: 1;
-  transform: translate(-50%, -20px);
-  box-shadow: 0 8px 20px rgba(68, 162, 255, 0.4);
-  pointer-events: auto; 
-} 
-
-.project-wrapper:hover .project-card {
-  transform: translateY(-10px);
-  border-color: #64748b;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+.project-repo:hover {
+  background: #4892f3;
+  box-shadow: 0 8px 20px rgba(68, 162, 255, 0.35);
+}
+.project-repo:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.project-repo__arrow {
+  transition: transform 0.2s ease;
+}
+.project-repo:hover .project-repo__arrow {
+  transform: translateX(3px);
+}
+.project-repo.is-disabled {
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+  box-shadow: none;
+  cursor: default;
 }
 
-.buttom-modal:hover{
-  background-color: #4892f3;
-  animation: jello-horizontal 0.9s both;
-}
-.buttom-modal::before {
-  width: 63%;
-  height: 2px;
-  position: absolute;
-  background-color: rgba(250, 250, 250, 0.678);
-  content: "";
-  filter: blur(1px);
-  top: 7px;
-  border-radius: 50%;
-}
-.buttom-modal::after {
-  width: 70%;
-  height: 2px;
-  position: absolute;
-  content: "";
-  filter: blur(1px);
-  bottom: 7px;
-  border-radius: 50%;
-}
-@keyframes jello-horizontal {
-  0% {
-    transform: translate(-50%, -22px) scale3d(1, 1, 1);
-  }
-  30% {
-    transform: translate(-50%, -22px) scale3d(1.25, 0.75, 1);
-  }
-  40% {
-    transform: translate(-50%, -22px) scale3d(0.75, 1.25, 1);
-  }
-  50% {
-    transform: translate(-50%, -22px) scale3d(1.15, 0.85, 1);
-  }
-  65% {
-    transform: translate(-50%, -22px) scale3d(0.95, 1.05, 1);
-  }
-  75% {
-    transform: translate(-50%, -22px) scale3d(1.05, 0.95, 1);
-  }
-  100% {
-    transform: translate(-50%, -22px) scale3d(1.05, 1.05, 1);
-  }
-}
 @media (max-width: 1024px) {
   .project-grid {
-    grid-template-columns: 1fr; /* ← 1 columna en tablet */
+    grid-template-columns: 1fr;
     gap: 1.5rem;
-  }
-
-  .buttom-modal{
-    opacity: 1;
+    max-width: 720px;
+    margin: 0 auto;
   }
 }
 
 @media (max-width: 768px) {
   .project-grid {
-    grid-template-columns: 1fr;
+    padding: 1.5rem 0;
   }
-
-  .buttom-modal{
-    opacity: 1;
+  .project-card {
+    padding: 1.25rem;
   }
-
-  .project-icon {
-    height: 200px;              /* ← Imagen más pequeña en móvil */
-  }
-  
   .project-title {
     font-size: 1.25rem;
   }
-  
-  .container-techs {
-    justify-content: center;    /* ← Centrar en móvil */
+  .project-media img {
+    height: 200px;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .project-card,
+  .project-media img,
+  .project-repo,
+  .project-repo__arrow {
+    transition: none;
+  }
+  .status-badge::before {
+    animation: none;
+  }
+}
 </style>
