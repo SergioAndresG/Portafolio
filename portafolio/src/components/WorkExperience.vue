@@ -64,7 +64,7 @@ const experiences: Experience[] = [
     description: 'Participación en proyectos de desarrollo, mantenimiento, automatización y despliegue de software como Desarrollador Full Stack Junior, bajo modalidad de proyectos prácticos y apoyo técnico.',
     achievements: [
       'Frontend: interfaces con HTML, CSS, JavaScript, Vue.js y React, consumo de APIs y manejo de formularios; uso inicial de TypeScript.',
-      'Backend: APIs REST con Python y FastAPI, mantenimiento de servicios en Java y funcionalidades básicas en PHP.',
+      'Backend: APIs REST con Python y mantenimiento de servicios en Java.',
       'Bases de datos: operaciones CRUD sobre MySQL.',
       'Despliegue: frontend en Vercel y backend en Railway, separación de entornos y uso básico de Docker.',
     ],
