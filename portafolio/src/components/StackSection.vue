@@ -268,16 +268,15 @@ const groups: { label: string; columns: number; items: LogoItem[] }[] = [
 }
 
 /* === Cartas por área === */
+/* Sin borde exterior: cada casilla ya tiene el suyo; los grupos se separan con espacio. */
 .stack-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
+  gap: 3rem 2rem;
 }
 
 .stack-card {
-  padding: 1.5rem 2rem 2.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 1rem;
+  padding: 0 0.5rem;
   opacity: 0;
   transform: translateY(24px);
   transition:
@@ -315,8 +314,8 @@ const groups: { label: string; columns: number; items: LogoItem[] }[] = [
     font-size: 1rem;
   }
 
-  .stack-card {
-    padding: 1.25rem 1.25rem 1.75rem;
+  .stack-cards {
+    gap: 2.5rem;
   }
 }
 

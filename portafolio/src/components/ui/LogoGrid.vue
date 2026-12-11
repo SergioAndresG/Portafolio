@@ -126,8 +126,8 @@ onBeforeUnmount(() => {
       <img
         :src="item.icon"
         alt=""
-        width="52"
-        height="52"
+        width="64"
+        height="64"
         loading="lazy"
         decoding="async"
         :class="{ 'is-inverted': item.invert }"
@@ -142,7 +142,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   gap: 0.5rem;
-  max-width: calc(var(--cols) * 9.5rem);
+  max-width: calc(var(--cols) * 10.5rem);
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -173,8 +173,8 @@ onBeforeUnmount(() => {
 
 .logo-tile img {
   display: block;
-  width: 3.25rem;
-  height: 3.25rem;
+  width: 4rem;
+  height: 4rem;
   object-fit: contain;
   opacity: 0.8;
   transition: opacity 0.2s ease;
@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
 @media (max-width: 640px) {
   .logo-grid {
     grid-template-columns: repeat(var(--cols-sm), minmax(0, 1fr));
-    max-width: calc(var(--cols-sm) * 8rem);
+    max-width: calc(var(--cols-sm) * 8.5rem);
   }
 
   /* Casillas estrechas: nombres como "JavaScript" deben caber sin cortarse. */
@@ -244,8 +244,8 @@ onBeforeUnmount(() => {
   }
 
   .logo-tile img {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3.25rem;
+    height: 3.25rem;
   }
 }
 
