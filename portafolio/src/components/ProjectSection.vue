@@ -30,6 +30,9 @@ const projectsIcons = ref({
     iconNuxt: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nuxtjs/nuxtjs-original.svg'
 });
 
+const coffeBikeImage = new URL('../assets/images/CoffeBike.png', import.meta.url).href
+const empresasImage = new URL('../assets/images/Empresas.png', import.meta.url).href
+
 const projects = ref([
     {
         id: 1,
@@ -56,7 +59,7 @@ const projects = ref([
       id: 3,
       title: 'Coffe - Bike \n Sistema POS para Cafetería',
       description: 'Aplicación full-stack para gestión de inventario, pedidos de los clientes y ventas.',
-      icon: 'https://i.postimg.cc/zvjWwxsB/Captura-de-pantalla-2025-10-30-171308.png',
+      icon: coffeBikeImage,
       techs: ['iconPython', 'iconFatApi', 'iconVueJs', 'iconMySQL', 'iconDocker', 'iconTypeScript'],
       color: '#68a063',
       category: 'Full Stack',
@@ -67,7 +70,7 @@ const projects = ref([
       id: 4,
       title: 'Automatización \nConsultas de empresas',
       description: 'Automatización que obtiene información basica de las empresas registradas en la APE.',
-      icon: 'https://i.postimg.cc/NF29zFCJ/Captura-de-pantalla-2025-11-29-233701.png',
+      icon: empresasImage,
       techs: ['iconPython', 'iconSelenium'],
       color: '#68a063',
       category: 'Backend',
