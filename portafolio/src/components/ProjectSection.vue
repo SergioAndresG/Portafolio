@@ -235,7 +235,8 @@ const projects = ref([
   padding: 1.5rem;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 0.75rem;
-  background: #050a14;
+  /* Gris neutro: se separa del fondo negro y va con la paleta blanco y negro. */
+  background: #171717;
   text-align: left;
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
