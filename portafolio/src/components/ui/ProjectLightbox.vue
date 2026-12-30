@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // Visor de un proyecto: crece desde la miniatura de la carpeta y vuelve a ella al cerrarse.
-// Flechas, puntos, teclado (←, →, Esc) y deslizar en táctil para pasar entre los proyectos de la carpeta.
+// Flechas, puntos, teclado (←, →, Esc) y deslizar en táctil para pasar por todos los proyectos,
+// de una carpeta a la otra, sin cerrar el visor.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import InteractiveHoverButton from './InteractiveHoverButton.vue'
 
 export interface LightboxProject {
   id: number
+  /** Carpeta del proyecto: "Full Stack", "Backend". */
+  category: string
   title: string
   description: string
   icon: string
@@ -19,7 +22,6 @@ const props = defineProps<{
   projects: LightboxProject[]
   /** Proyecto mostrado; null con el visor cerrado. */
   index: number | null
-  label: string
   /** Miniatura desde la que se abre. */
   sourceEl: HTMLElement | null
   /** Miniatura de un proyecto, para volver a ella al cerrar. */
@@ -108,7 +110,7 @@ async function open() {
   requestAnimationFrame(() => {
     panelEl.style.transform = ''
     phase.value = 'open'
-    settleTimer = setTimeout(() => (settled.value = true), reduce ? 0 : 420)
+    settleTimer = setTimeout(() => (settled.value = true), reduce ? 0 : 280)
   })
 }
 
@@ -125,9 +127,9 @@ async function requestClose() {
 
   if (flipClose.value) {
     panelEl!.style.transform = transformTo(target!)
-    await wait(440)
+    await wait(360)
   } else {
-    await wait(reduce ? 160 : 260)
+    await wait(reduce ? 160 : 220)
   }
 
   rendered.value = false
@@ -184,19 +186,41 @@ function trapFocus(event: KeyboardEvent) {
   }
 }
 
-// Deslizar en táctil para pasar de proyecto.
-let swipe: { x: number; y: number } | null = null
+// Deslizar en táctil: la imagen sigue al dedo; al soltar pasa de proyecto o vuelve a su sitio.
+const drag = ref(0)
+let swipe: { x: number; y: number; id: number; axis: '' | 'x' | 'y' } | null = null
 
 function onSwipeStart(event: PointerEvent) {
-  swipe = event.pointerType === 'mouse' ? null : { x: event.clientX, y: event.clientY }
+  if (event.pointerType === 'mouse' || phase.value !== 'open') return
+  swipe = { x: event.clientX, y: event.clientY, id: event.pointerId, axis: '' }
+}
+
+function onSwipeMove(event: PointerEvent) {
+  if (!swipe || event.pointerId !== swipe.id) return
+  const dx = event.clientX - swipe.x
+  const dy = event.clientY - swipe.y
+  if (!swipe.axis) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+    swipe.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+  }
+  if (swipe.axis !== 'x') return
+  // En los extremos cede menos: no hay más proyectos hacia ese lado.
+  const atEdge = (dx > 0 && current.value === 0) || (dx < 0 && current.value === total.value - 1)
+  drag.value = atEdge ? dx * 0.3 : dx
 }
 
 function onSwipeEnd(event: PointerEvent) {
-  if (!swipe) return
-  const dx = event.clientX - swipe.x
-  const dy = event.clientY - swipe.y
+  if (!swipe || event.pointerId !== swipe.id) return
+  const dx = drag.value
   swipe = null
-  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) go(current.value + (dx < 0 ? 1 : -1))
+  drag.value = 0
+  const width = frame.value?.offsetWidth ?? 0
+  if (Math.abs(dx) > Math.min(80, width * 0.18)) go(current.value + (dx < 0 ? 1 : -1))
+}
+
+function onSwipeCancel() {
+  swipe = null
+  drag.value = 0
 }
 
 onBeforeUnmount(() => {
@@ -222,15 +246,16 @@ onBeforeUnmount(() => {
             ref="frame"
             class="lb__frame"
             @pointerdown="onSwipeStart"
+            @pointermove="onSwipeMove"
             @pointerup="onSwipeEnd"
-            @pointercancel="swipe = null"
+            @pointercancel="onSwipeCancel"
           >
             <button type="button" class="lb__close" aria-label="Cerrar" @click="requestClose">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12" />
               </svg>
             </button>
-            <div class="lb__track" :style="{ '--current': current }">
+            <div class="lb__track" :class="{ 'is-dragging': drag !== 0 }" :style="{ '--current': current, '--drag': `${drag}px` }">
               <div v-for="(item, i) in projects" :key="item.id" class="lb__slide" :aria-hidden="i !== current">
                 <img :src="item.icon" :alt="`Captura de ${item.title}`" draggable="false">
               </div>
@@ -263,7 +288,7 @@ onBeforeUnmount(() => {
             <!-- Categoría a la izquierda; puntos y contador a la derecha -->
             <div class="lb__nav">
               <p class="lb__eyebrow">
-                <span>{{ label }}</span>
+                <span>{{ projects[current]?.category }}</span>
                 <span v-if="projects[current]?.status === 'in-progress'" class="lb__badge">En progreso</span>
               </p>
               <div class="lb__pager">
@@ -381,7 +406,7 @@ onBeforeUnmount(() => {
   color: #fafafa;
   text-align: left;
   transition:
-    transform 0.6s var(--ease-out),
+    transform 0.48s var(--ease-out),
     background-color 0.3s ease 0.2s,
     border-color 0.3s ease 0.2s,
     box-shadow 0.3s ease 0.2s,
@@ -401,7 +426,7 @@ onBeforeUnmount(() => {
   background-color: transparent;
   box-shadow: none;
   transition:
-    transform 0.42s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.34s cubic-bezier(0.4, 0, 0.2, 1),
     background-color 0.15s ease,
     border-color 0.15s ease,
     box-shadow 0.15s ease,
@@ -433,8 +458,12 @@ onBeforeUnmount(() => {
 .lb__track {
   display: flex;
   height: 100%;
-  transform: translateX(calc(var(--current) * -100%));
-  transition: transform 0.5s var(--ease-out);
+  transform: translateX(calc(var(--current) * -100% + var(--drag, 0px)));
+  transition: transform 0.45s var(--ease-out);
+}
+
+.lb__track.is-dragging {
+  transition: none;
 }
 
 .lb__slide {
@@ -541,7 +570,7 @@ onBeforeUnmount(() => {
 .lb.is-open .lb__info {
   opacity: 1;
   transform: none;
-  transition-delay: 0.28s;
+  transition-delay: 0.16s;
 }
 
 .lb.is-closing .lb__info {
@@ -762,8 +791,8 @@ onBeforeUnmount(() => {
     font-size: 0.95rem;
   }
 
-  .lb__dot {
-    width: 1.75rem;
+  .lb__dots {
+    display: none;
   }
 }
 

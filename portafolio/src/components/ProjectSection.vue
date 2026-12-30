@@ -160,12 +160,19 @@ const folders = computed(() =>
 )
 
 // === Visor ===
-const lightbox = ref<{ folderId: string; index: number; source: HTMLElement } | null>(null)
-const activeFolder = computed(() => folders.value.find((folder) => folder.id === lightbox.value?.folderId))
-const hiddenId = computed(() => (lightbox.value ? activeFolder.value?.projects[lightbox.value.index]?.id ?? null : null))
+// Recorre todos los proyectos en orden (Full Stack y luego Backend): desde cualquiera se
+// llega a los demás con las flechas. La carpeta del proyecto que se ve queda abierta
+// detrás, para que al cerrar el visor vuelva a su miniatura.
+const allProjects = computed(() =>
+  folders.value.flatMap((folder) => folder.projects.map((project) => ({ ...project, folderId: folder.id, category: folder.title }))),
+)
+
+const lightbox = ref<{ index: number; source: HTMLElement } | null>(null)
+const activeProject = computed(() => (lightbox.value ? allProjects.value[lightbox.value.index] : undefined))
 
 const openProject = (folderId: string, index: number, source: HTMLElement) => {
-  lightbox.value = { folderId, index, source }
+  const start = allProjects.value.findIndex((project) => project.folderId === folderId)
+  lightbox.value = { index: start + index, source }
 }
 
 const navigate = (index: number) => {
@@ -213,8 +220,8 @@ const stopReveal = watch(ProjectVisible, (isVisible) => {
                   :gradient="folder.gradient"
                   :accent="folder.accent"
                   :projects="folder.projects"
-                  :hidden-id="lightbox?.folderId === folder.id ? hiddenId : null"
-                  :held="lightbox?.folderId === folder.id"
+                  :hidden-id="activeProject?.folderId === folder.id ? activeProject.id : null"
+                  :held="activeProject?.folderId === folder.id"
                   @select="(projectIndex, el) => openProject(folder.id, projectIndex, el)"
                 />
               </div>
@@ -222,9 +229,8 @@ const stopReveal = watch(ProjectVisible, (isVisible) => {
         </div>
 
         <ProjectLightbox
-          :projects="activeFolder?.projects ?? []"
+          :projects="allProjects"
           :index="lightbox?.index ?? null"
-          :label="activeFolder?.title ?? ''"
           :source-el="lightbox?.source ?? null"
           :find-source="findSource"
           @navigate="navigate"

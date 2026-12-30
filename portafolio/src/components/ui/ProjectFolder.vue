@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Carpeta que se abre y despliega en abanico las capturas de sus proyectos
 // (adaptada de un componente React de carpetas animadas, sin Tailwind).
-// Con mouse se abre al pasar el cursor; en táctil y con teclado, al tocarla o
-// pulsar Enter, porque el hover no existe ahí.
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+// Con mouse se abre al pasar el cursor; con teclado, con Enter. En táctil se abre
+// sola la primera vez que se ve (y con un toque), porque ahí no hay hover.
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 export interface FolderProject {
   id: number
@@ -48,14 +48,23 @@ function slotStyle(index: number) {
   return { '--i': index, '--o': index - middle, '--f': factor, '--f2': factor * factor, '--z': 10 + count.value - index }
 }
 
+// Pequeña espera al entrar y al salir: el cursor que solo pasa por encima no la abre,
+// y salir un instante del borde no la cierra.
+let hoverTimer: ReturnType<typeof setTimeout> | undefined
+
 function onPointerEnter(event: PointerEvent) {
-  if (event.pointerType === 'mouse') hovered.value = true
+  if (event.pointerType !== 'mouse') return
+  clearTimeout(hoverTimer)
+  hoverTimer = setTimeout(() => (hovered.value = true), 60)
 }
 
 function onPointerLeave(event: PointerEvent) {
   if (event.pointerType !== 'mouse') return
-  hovered.value = false
-  pinned.value = false
+  clearTimeout(hoverTimer)
+  hoverTimer = setTimeout(() => {
+    hovered.value = false
+    pinned.value = false
+  }, 180)
 }
 
 const toggle = () => {
@@ -81,18 +90,39 @@ function onFocusOut(event: FocusEvent) {
   pinned.value = false
 }
 
-// En táctil se cierra al tocar fuera.
-function onDocumentPointerDown(event: PointerEvent) {
+// Se cierra con un toque o clic fuera. Con click y no con pointerdown: deslizar para
+// hacer scroll no es un toque y no debe cerrarla.
+function onDocumentClick(event: MouseEvent) {
   if (props.held || root.value?.contains(event.target as Node)) return
   pinned.value = false
 }
 
 watch(pinned, (isPinned) => {
-  if (isPinned) document.addEventListener('pointerdown', onDocumentPointerDown, true)
-  else document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+  if (isPinned) document.addEventListener('click', onDocumentClick, true)
+  else document.removeEventListener('click', onDocumentClick, true)
 })
 
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown, true))
+// En táctil se abre sola la primera vez que se ve casi entera: un toque menos.
+let viewObserver: IntersectionObserver | undefined
+
+onMounted(() => {
+  if (!window.matchMedia('(hover: none)').matches || !root.value) return
+  viewObserver = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry?.isIntersecting) return
+      pinned.value = true
+      viewObserver?.disconnect()
+    },
+    { threshold: 0.6 },
+  )
+  viewObserver.observe(root.value)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(hoverTimer)
+  viewObserver?.disconnect()
+  document.removeEventListener('click', onDocumentClick, true)
+})
 </script>
 
 <template>
@@ -127,8 +157,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       <span class="folder__count">{{ countLabel }}</span>
       <span class="folder__names"><template v-for="(part, i) in nameParts" :key="i"><span v-if="part.type === 'element'" class="folder__name">{{ part.value }}</span><template v-else>{{ part.value }}</template></template></span>
       <span class="folder__hint" aria-hidden="true">
-        <span class="folder__hint-mouse">Pasa el cursor para abrir</span>
-        <span class="folder__hint-touch">Toca para abrir</span>
+        <span class="folder__hint-closed">
+          <span class="folder__hint-mouse">Pasa el cursor para abrir</span>
+          <span class="folder__hint-touch">Toca para abrir</span>
+        </span>
+        <span class="folder__hint-open">
+          <span class="folder__hint-mouse">Haz clic en un proyecto</span>
+          <span class="folder__hint-touch">Toca un proyecto</span>
+        </span>
       </span>
     </button>
 
@@ -231,7 +267,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   left: 50%;
   display: block;
   transform-origin: 50% 100%;
-  transition: transform 0.7s var(--ease-out);
+  transition: transform 0.55s var(--ease-out);
 }
 
 .folder__back {
@@ -314,13 +350,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   height: var(--card-h);
   margin: calc(var(--card-h) / -2) 0 0 calc(var(--card-w) / -2);
   transform: translate(calc(var(--o) * var(--u) * 1.5), calc(var(--u) * -3.3)) rotate(calc(var(--f) * 3deg)) scale(0.6);
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Abierta: salen escalonadas, 50ms entre una y otra. */
+/* Abierta: salen escalonadas, 40ms entre una y otra. */
 .is-open .folder__slot {
   transform: translate(calc(var(--o) * var(--u) * 6.6), calc(var(--u) * -6.9 + var(--f2) * var(--u) * 0.9)) rotate(calc(var(--f) * 12deg));
-  transition: transform 0.7s var(--ease-out) calc(var(--i) * 50ms);
+  transition: transform 0.55s var(--ease-out) calc(var(--i) * 40ms);
 }
 
 .folder__slot:hover,
@@ -453,12 +489,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
-.is-open .folder__hint {
-  opacity: 0;
-  transform: translateY(6px);
+.folder__hint-open,
+.is-open .folder__hint-closed {
+  display: none;
+}
+
+.is-open .folder__hint-open {
+  display: inline;
+  color: #a3a3a3;
 }
 
 .folder__hint-touch {
@@ -483,8 +523,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   .folder__shine,
   .folder__slot,
   .is-open .folder__slot,
-  .folder__card,
-  .folder__hint {
+  .folder__card {
     transition-duration: 0.01ms;
     transition-delay: 0s;
   }
