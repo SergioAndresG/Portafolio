@@ -155,10 +155,10 @@ function duration(exp: Experience) {
 // hunden un poco (escala, giro y sombra) para que se lea la profundidad.
 const ordered = [...experiences].reverse()
 
-// Medidas en rem, las mismas que usa el CSS (--xp-stick, --xp-peek, --xp-gap).
+// Medidas en rem, las mismas del CSS (--xp-stick y --xp-peek). El espacio entre
+// tarjetas (--xp-gap) depende del alto de la pantalla: se lee del CSS ya calculado.
 const STICK = 6
 const PEEK = 1.25
-const GAP = 2.5
 
 const stageRef = ref<HTMLElement | null>(null)
 const items: HTMLElement[] = []
@@ -172,6 +172,9 @@ const flat = ref(false)
 const shown = reactive(ordered.map(() => false))
 
 let heights: number[] = []
+let sticks: number[] = []
+let gap = 0
+let metricsDirty = true
 let frame = 0
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
@@ -187,7 +190,24 @@ function measure() {
   flat.value = tallest + (STICK + PEEK * (items.length - 1)) * rem() + 16 > window.innerHeight
   stage.style.setProperty('--xp-card-h', flat.value ? 'auto' : `${tallest}px`)
   heights = flat.value ? natural : natural.map(() => tallest)
+  metricsDirty = true
   schedule()
+}
+
+// Dónde se fija cada tarjeta y cuánto espacio las separa, tal como quedó en el CSS.
+function refreshMetrics() {
+  if (!metricsDirty || flat.value || !items.length) return
+  sticks = items.map((el) => parseFloat(getComputedStyle(el).top) || 0)
+  gap = parseFloat(getComputedStyle(items[0]).marginBottom) || 0
+  metricsDirty = false
+}
+
+// Posición de scroll en que la tarjeta i queda arriba del mazo.
+function stackedAt(i: number) {
+  const deck = items[0].parentElement as HTMLElement
+  let offset = 0
+  for (let j = 0; j < i; j++) offset += heights[j] + gap
+  return deck.getBoundingClientRect().top + window.scrollY + offset - sticks[i]
 }
 
 function setProgress(current: number, value: number) {
@@ -217,27 +237,28 @@ function update() {
     return
   }
 
-  // arrival[i]: 0 cuando la tarjeta i empieza a subir sobre la anterior, 1 cuando ya se apiló.
-  const r = rem()
+  refreshMetrics()
+  // arrival[i]: 0 cuando la tarjeta i llega al borde inferior de la anterior, 1 cuando ya se
+  // apiló. Mientras sube por el espacio que las separa, la de arriba sigue intacta: da
+  // tiempo de leerla antes de que la tapen.
   const arrival = items.map((el, i) => {
     if (i === 0) return 1
-    const travel = heights[i - 1] + (GAP - PEEK) * r
-    return clamp01(1 - (el.getBoundingClientRect().top - (STICK + i * PEEK) * r) / travel)
+    const travel = Math.max(1, heights[i - 1] - (sticks[i] - sticks[i - 1]))
+    return clamp01(1 - (el.getBoundingClientRect().top - sticks[i]) / travel)
   })
 
   let current = 0
-  let travelled = 0
-  for (let i = 1; i < n; i++) {
-    travelled += arrival[i]
-    if (arrival[i] >= 0.5) current = i
-  }
+  for (let i = 1; i < n; i++) if (arrival[i] >= 0.5) current = i
   // Profundidad: cuántas tarjetas (o partes de ellas) tiene encima.
   items.forEach((el, i) => {
     let depth = 0
     for (let j = i + 1; j < n; j++) depth += arrival[j]
     el.style.setProperty('--depth', depth.toFixed(3))
   })
-  setProgress(current, n > 1 ? travelled / (n - 1) : 0)
+  // La línea de tiempo avanza con el scroll, también mientras se lee una tarjeta.
+  const start = stackedAt(0)
+  const end = stackedAt(n - 1)
+  setProgress(current, end > start ? clamp01((window.scrollY - start) / (end - start)) : 0)
 }
 
 const schedule = () => {
@@ -248,16 +269,8 @@ const schedule = () => {
 function goTo(i: number) {
   const el = items[i]
   if (!el) return
-  const r = rem()
-  let target: number
-  if (flat.value) {
-    target = el.getBoundingClientRect().top + window.scrollY - STICK * r
-  } else {
-    const deckTop = (el.parentElement as HTMLElement).getBoundingClientRect().top + window.scrollY
-    let offset = 0
-    for (let j = 0; j < i; j++) offset += heights[j] + GAP * r
-    target = deckTop + offset - (STICK + i * PEEK) * r
-  }
+  refreshMetrics()
+  const target = flat.value ? el.getBoundingClientRect().top + window.scrollY - STICK * rem() : stackedAt(i)
   window.scrollTo({ top: Math.max(0, Math.round(target)), behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
 }
 
@@ -551,7 +564,8 @@ onBeforeUnmount(() => {
 .xp-stage {
   --xp-stick: 6rem; /* bajo el menú fijo */
   --xp-peek: 1.25rem; /* lo que asoma de cada tarjeta de atrás */
-  --xp-gap: 2.5rem;
+  /* Lo que se hace scroll con la tarjeta ya fija y entera antes de que la siguiente la tape. */
+  --xp-gap: clamp(2.5rem, 22vh, 12rem);
   --xp-progress: 0;
   position: relative;
   z-index: 1;
@@ -583,13 +597,20 @@ onBeforeUnmount(() => {
   align-self: start;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1000px) {
   .xp-stage:not(.is-flat) {
     grid-template-columns: 11rem minmax(0, 860px);
   }
 
   .xp-stage:not(.is-flat) .xp-rail {
     display: block;
+  }
+}
+
+/* Hasta 1200px la línea de tiempo se acerca a las tarjetas para dejarles ancho. */
+@media (min-width: 1000px) and (max-width: 1199.98px) {
+  .xp-stage:not(.is-flat) {
+    column-gap: 1.5rem;
   }
 }
 
