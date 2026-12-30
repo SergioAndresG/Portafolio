@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRevealOnScroll } from '../composables/useRevealOnScroll'
 import CardContainer from './ui/card-3d/CardContainer.vue'
 import CardBody from './ui/card-3d/CardBody.vue'
@@ -50,7 +50,7 @@ const projects = ref([
     // El más reciente primero. Repositorio privado: el botón lleva al sitio publicado.
     {
       id: 6,
-      title: 'Bogotando\nMapa de TransMilenio',
+      title: 'Bogotando',
       description: 'Mapa de los buses de TransMilenio en Bogotá, de la ciudad completa a un bus en la calle. Hoy reproduce una hora grabada; la vista 3D y los buses en vivo, con un servicio en Go, están en desarrollo.',
       icon: bogotandoImage,
       techs: ['iconNextJs', 'iconReact', 'iconTypeScript', 'iconTailwind', 'iconGo'],
@@ -58,7 +58,8 @@ const projects = ref([
       category: 'Full Stack',
       githubRepositorie: '',
       demo: 'https://bogotando.vercel.app',
-      status: 'in-progress'
+      status: 'in-progress',
+      featured: true
     },
     {
         id: 1,
@@ -115,6 +116,56 @@ const projects = ref([
       status: 'in-progress'
     }
 ]);
+
+// === Filtros ===
+// Para un portafolio la skill de UI/UX recomienda ver todos los proyectos a la vez
+// y poder filtrarlos ("Portfolio Grid"), en vez de un carrusel que muestra uno solo.
+type Filter = 'todos' | 'Full Stack' | 'Backend' | 'en-progreso'
+type Project = (typeof projects.value)[number]
+
+const filter = ref<Filter>('todos')
+
+const matches = (project: Project, option: Filter) =>
+  option === 'todos' ||
+  (option === 'en-progreso' ? project.status === 'in-progress' : project.category === option)
+
+const filterOptions = computed(() =>
+  ([
+    { id: 'todos', label: 'Todos' },
+    { id: 'Full Stack', label: 'Full Stack' },
+    { id: 'Backend', label: 'Backend' },
+    { id: 'en-progreso', label: 'En progreso' },
+  ] as { id: Filter; label: string }[]).map((option) => ({
+    ...option,
+    count: projects.value.filter((project) => matches(project, option.id)).length,
+  })),
+)
+
+const visibleProjects = computed(() => projects.value.filter((project) => matches(project, filter.value)))
+
+// En dos columnas, si la última tarjeta queda sola en su fila, se centra.
+const loneId = computed(() => {
+  const rest = visibleProjects.value.filter((project) => !project.featured)
+  return rest.length % 2 === 1 ? rest[rest.length - 1].id : undefined
+})
+
+// Aviso para lectores de pantalla: "4 proyectos de Full Stack", "2 proyectos en progreso".
+const announcement = computed(() => {
+  const total = visibleProjects.value.length
+  const noun = total === 1 ? 'proyecto' : 'proyectos'
+  if (filter.value === 'todos') return `${total} ${noun}`
+  if (filter.value === 'en-progreso') return `${total} ${noun} en progreso`
+  return `${total} ${noun} de ${filter.value}`
+})
+
+// Las tarjetas entran escalonadas la primera vez que se ve la sección y en cada
+// cambio de filtro, no cada vez que se vuelve a pasar por ella.
+const revealed = ref(false)
+const stopReveal = watch(ProjectVisible, (isVisible) => {
+  if (!isVisible) return
+  revealed.value = true
+  stopReveal()
+})
 </script>
 
 <template>
@@ -134,9 +185,36 @@ const projects = ref([
         </div>
 
         <div class="container">
-            <div class="project-grid">
-              <CardContainer v-for="project in projects" :key="project.id" class="project-card-wrap">
+            <div class="project-filters" role="group" aria-label="Filtrar proyectos">
+              <button
+                v-for="option in filterOptions"
+                :key="option.id"
+                type="button"
+                class="project-filter"
+                :class="{ 'is-active': filter === option.id }"
+                :aria-pressed="filter === option.id"
+                @click="filter = option.id"
+              >
+                {{ option.label }}
+                <span class="project-filter__count">{{ option.count }}</span>
+              </button>
+            </div>
+            <p class="project-sr-only" aria-live="polite">{{ announcement }}</p>
+
+            <!-- Al cambiar de filtro, la cuadrícula sale con un fundido corto y las
+                 tarjetas nuevas entran escalonadas (ver .is-revealed). -->
+            <Transition name="project-grid" mode="out-in">
+            <div :key="filter" class="project-grid" :class="{ 'is-revealed': revealed }">
+              <CardContainer
+                v-for="(project, index) in visibleProjects"
+                :key="project.id"
+                class="project-card-wrap"
+                :class="{ 'is-featured': project.featured, 'is-lone': project.id === loneId }"
+                :sensitivity="project.featured ? 50 : 25"
+                :style="{ '--i': index }"
+              >
                 <CardBody class="project-card" :class="{ 'in-progress': project.status === 'in-progress' }">
+                  <CardItem v-if="project.featured" as="p" :translate-z="40" class="project-eyebrow">Proyecto más reciente</CardItem>
                   <CardItem as="h3" :translate-z="50" class="project-title">{{ cleanTitle(project.title) }}</CardItem>
                   <CardItem as="p" :translate-z="60" class="project-description">{{ project.description }}</CardItem>
                   <CardItem :translate-z="100" class="project-media">
@@ -183,6 +261,7 @@ const projects = ref([
                 </CardBody>
               </CardContainer>
             </div>
+            </Transition>
         </div>
     </section>
 </template>
@@ -213,7 +292,7 @@ const projects = ref([
 /* Header */
 .header {
   text-align: center;
-  margin-bottom: 4rem;
+  margin-bottom: 2.5rem;
   opacity: 0;
   transform: translateY(-40px);
   transition: all 0.7s ease;
@@ -252,6 +331,113 @@ const projects = ref([
   z-index: 10;
   text-align: center;
 }
+/* === Filtros: blanco y negro, como los botones de Proyectos === */
+.project-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0 auto 0.5rem;
+}
+
+.project-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem; /* 44px: cómodo en táctil */
+  padding: 0 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: #0a0a0a;
+  color: #d4d4d4;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+.project-filter:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fafafa;
+}
+
+.project-filter.is-active {
+  border-color: #fafafa;
+  background: #fafafa;
+  color: #0a0a0a;
+}
+
+.project-filter:focus-visible {
+  outline: 2px solid #fafafa;
+  outline-offset: 3px;
+}
+
+.project-filter__count {
+  min-width: 1.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.project-filter.is-active .project-filter__count {
+  background: rgba(10, 10, 10, 0.12);
+}
+
+.project-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* === Entrada escalonada: 45ms entre tarjetas; la salida es más corta === */
+.project-grid:not(.is-revealed) .project-card-wrap {
+  opacity: 0;
+}
+
+.project-grid.is-revealed .project-card-wrap {
+  animation: project-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+
+@keyframes project-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.project-grid-leave-active {
+  transition: opacity 0.16s ease;
+}
+
+.project-grid-leave-to {
+  opacity: 0;
+}
+
+.project-eyebrow {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a3a3a3;
+}
+
 /* === Tarjeta 3D === */
 .project-card {
   display: flex;
@@ -383,6 +569,62 @@ const projects = ref([
   white-space: nowrap;
 }
 
+/* Destacado: el proyecto más reciente ocupa las dos columnas, con el texto a la
+ * izquierda y la captura a la derecha. Debajo de 1025px es una tarjeta más. */
+@media (min-width: 1025px) {
+  .project-card-wrap.is-featured {
+    grid-column: 1 / -1;
+  }
+
+  .is-featured .project-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      'eyebrow media'
+      'title media'
+      'desc media'
+      'foot media';
+    column-gap: 2.25rem;
+    padding: 2rem;
+  }
+
+  .is-featured .project-eyebrow {
+    grid-area: eyebrow;
+  }
+
+  .is-featured .project-title {
+    grid-area: title;
+    font-size: 1.875rem;
+  }
+
+  .is-featured .project-description {
+    grid-area: desc;
+    font-size: 1rem;
+  }
+
+  .is-featured .project-media {
+    grid-area: media;
+    margin-top: 0;
+  }
+
+  .is-featured .project-media img {
+    height: 100%;
+    min-height: 320px;
+  }
+
+  .is-featured .project-footer {
+    grid-area: foot;
+    align-self: end;
+  }
+
+  .project-card-wrap.is-lone {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc((100% - 2rem) / 2);
+  }
+}
+
 @media (max-width: 1024px) {
   .project-grid {
     grid-template-columns: 1fr;
@@ -414,6 +656,17 @@ const projects = ref([
   }
   .status-badge::before {
     animation: none;
+  }
+
+  .project-grid .project-card-wrap,
+  .project-grid:not(.is-revealed) .project-card-wrap {
+    opacity: 1;
+    animation: none;
+  }
+
+  .project-grid-leave-active,
+  .project-filter {
+    transition: none;
   }
 }
 </style>
