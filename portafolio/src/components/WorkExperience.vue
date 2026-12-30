@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import {
   faCalendarDays,
   faCheck,
   faLocationDot,
 } from '@fortawesome/free-solid-svg-icons'
-import CurvedCarousel from './ui/CurvedCarousel.vue'
 import CardContainer from './ui/card-3d/CardContainer.vue'
 import CardBody from './ui/card-3d/CardBody.vue'
 import CardItem from './ui/card-3d/CardItem.vue'
@@ -33,8 +32,7 @@ const { isVisible: ExperienceVisible } = useRevealOnScroll(sectionRef)
 const senaLogo = new URL('../assets/images/sena.svg', import.meta.url).href
 const agroservicesLogo = new URL('../assets/images/agroservices.png', import.meta.url).href
 
-// En orden cronológico: el carrusel se lee como una línea de tiempo de
-// izquierda (pasado) a derecha (actualidad).
+// En orden cronológico; la sección las muestra de la más reciente a la más antigua.
 const experiences: Experience[] = [
   {
     position: 'Desarrollador de Software',
@@ -151,20 +149,163 @@ function duration(exp: Experience) {
   return parts.join(' y ')
 }
 
-const describe = (exp: Experience) => `${exp.position} en ${exp.company}`
+// === Mazo de tarjetas ===
+// Arriba la experiencia actual; al bajar se va hacia atrás en el tiempo. Cada tarjeta
+// se queda fija bajo el menú y la siguiente sube y se apila encima; las de atrás se
+// hunden un poco (escala, giro y sombra) para que se lea la profundidad.
+const ordered = [...experiences].reverse()
 
-// Arranca en la experiencia actual, la más relevante; si no hay, en la más reciente.
-const currentIndex = experiences.findIndex(isCurrent)
-const active = ref(currentIndex === -1 ? experiences.length - 1 : currentIndex)
+// Medidas en rem, las mismas del CSS (--xp-stick y --xp-peek). El espacio entre
+// tarjetas (--xp-gap) depende del alto de la pantalla: se lee del CSS ya calculado.
+const STICK = 6
+const PEEK = 1.25
 
-const carousel = ref<{ intro: (from?: number) => void } | null>(null)
+const stageRef = ref<HTMLElement | null>(null)
+const items: HTMLElement[] = []
+const setItem = (el: unknown, i: number) => {
+  if (el) items[i] = el as HTMLElement
+}
 
-// La primera vez que aparece la sección, el carrusel gira hasta la experiencia
-// actual: así se entiende de un vistazo que el contenido se desplaza en horizontal.
-const stopIntro = watch(ExperienceVisible, (visible) => {
-  if (!visible) return
-  carousel.value?.intro()
-  stopIntro()
+const active = ref(0)
+// Si una tarjeta no cabe en la pantalla bajo el menú (móvil), no se apila: se leería cortada.
+const flat = ref(false)
+const shown = reactive(ordered.map(() => false))
+
+let heights: number[] = []
+let sticks: number[] = []
+let gap = 0
+let metricsDirty = true
+let frame = 0
+const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Todas las tarjetas con el alto de la más alta: así el mazo queda parejo.
+function measure() {
+  const stage = stageRef.value
+  if (!stage || !items.length) return
+  stage.style.setProperty('--xp-card-h', 'auto')
+  const natural = items.map((el) => el.offsetHeight)
+  const tallest = Math.max(...natural)
+  flat.value = tallest + (STICK + PEEK * (items.length - 1)) * rem() + 16 > window.innerHeight
+  stage.style.setProperty('--xp-card-h', flat.value ? 'auto' : `${tallest}px`)
+  heights = flat.value ? natural : natural.map(() => tallest)
+  metricsDirty = true
+  schedule()
+}
+
+// Dónde se fija cada tarjeta y cuánto espacio las separa, tal como quedó en el CSS.
+function refreshMetrics() {
+  if (!metricsDirty || flat.value || !items.length) return
+  sticks = items.map((el) => parseFloat(getComputedStyle(el).top) || 0)
+  gap = parseFloat(getComputedStyle(items[0]).marginBottom) || 0
+  metricsDirty = false
+}
+
+// Posición de scroll en que la tarjeta i queda arriba del mazo.
+function stackedAt(i: number) {
+  const deck = items[0].parentElement as HTMLElement
+  let offset = 0
+  for (let j = 0; j < i; j++) offset += heights[j] + gap
+  return deck.getBoundingClientRect().top + window.scrollY + offset - sticks[i]
+}
+
+function setProgress(current: number, value: number) {
+  active.value = current
+  stageRef.value?.style.setProperty('--xp-progress', value.toFixed(4))
+}
+
+function update() {
+  frame = 0
+  const n = items.length
+  if (!n) return
+
+  if (flat.value) {
+    // En lista: activa la más cercana al centro de la pantalla.
+    let best = 0
+    let bestDistance = Infinity
+    items.forEach((el, i) => {
+      const box = el.getBoundingClientRect()
+      const distance = Math.abs(box.top + box.height / 2 - window.innerHeight / 2)
+      if (distance < bestDistance) {
+        bestDistance = distance
+        best = i
+      }
+      el.style.setProperty('--depth', '0')
+    })
+    setProgress(best, n > 1 ? best / (n - 1) : 0)
+    return
+  }
+
+  refreshMetrics()
+  // arrival[i]: 0 cuando la tarjeta i llega al borde inferior de la anterior, 1 cuando ya se
+  // apiló. Mientras sube por el espacio que las separa, la de arriba sigue intacta: da
+  // tiempo de leerla antes de que la tapen.
+  const arrival = items.map((el, i) => {
+    if (i === 0) return 1
+    const travel = Math.max(1, heights[i - 1] - (sticks[i] - sticks[i - 1]))
+    return clamp01(1 - (el.getBoundingClientRect().top - sticks[i]) / travel)
+  })
+
+  let current = 0
+  for (let i = 1; i < n; i++) if (arrival[i] >= 0.5) current = i
+  // Profundidad: cuántas tarjetas (o partes de ellas) tiene encima.
+  items.forEach((el, i) => {
+    let depth = 0
+    for (let j = i + 1; j < n; j++) depth += arrival[j]
+    el.style.setProperty('--depth', depth.toFixed(3))
+  })
+  // La línea de tiempo avanza con el scroll, también mientras se lee una tarjeta.
+  const start = stackedAt(0)
+  const end = stackedAt(n - 1)
+  setProgress(current, end > start ? clamp01((window.scrollY - start) / (end - start)) : 0)
+}
+
+const schedule = () => {
+  if (!frame) frame = requestAnimationFrame(update)
+}
+
+// La línea de tiempo lleva a cada experiencia: hasta el punto en que su tarjeta queda arriba del mazo.
+function goTo(i: number) {
+  const el = items[i]
+  if (!el) return
+  refreshMetrics()
+  const target = flat.value ? el.getBoundingClientRect().top + window.scrollY - STICK * rem() : stackedAt(i)
+  window.scrollTo({ top: Math.max(0, Math.round(target)), behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
+}
+
+let revealObserver: IntersectionObserver | undefined
+let resizeObserver: ResizeObserver | undefined
+
+onMounted(() => {
+  // Cada tarjeta entra con un fundido la primera vez que aparece.
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const i = items.indexOf(entry.target as HTMLElement)
+        if (i >= 0) shown[i] = true
+        revealObserver?.unobserve(entry.target)
+      }
+    },
+    { rootMargin: '0px 0px -10% 0px' },
+  )
+  items.forEach((el) => revealObserver?.observe(el))
+
+  resizeObserver = new ResizeObserver(() => requestAnimationFrame(measure))
+  if (stageRef.value) resizeObserver.observe(stageRef.value)
+  window.addEventListener('scroll', schedule, { passive: true })
+  window.addEventListener('resize', measure)
+  document.fonts?.ready.then(measure)
+  measure()
+})
+
+onBeforeUnmount(() => {
+  revealObserver?.disconnect()
+  resizeObserver?.disconnect()
+  window.removeEventListener('scroll', schedule)
+  window.removeEventListener('resize', measure)
+  cancelAnimationFrame(frame)
 })
 </script>
 
@@ -187,136 +328,128 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
       <div class="blob blob-2"></div>
     </div>
 
-    <CurvedCarousel
-      ref="carousel"
-      v-model="active"
-      class="xp-carousel"
-      :class="{ visible: ExperienceVisible }"
-      :items="experiences"
-      :item-label="describe"
-      label="Experiencia laboral"
-      prev-label="Experiencia anterior"
-      next-label="Experiencia siguiente"
-    >
-      <!-- Línea de tiempo: contexto cronológico y acceso directo a cada experiencia.
-           El relleno y el punto luminoso siguen a --cc-pos, así acompañan
-           también al arrastre, no solo al cambio de tarjeta. -->
-      <template #before="{ active: current, go }">
-        <div class="xp-timeline" :style="{ '--xp-steps': experiences.length }">
-          <div class="xp-timeline__rail" aria-hidden="true">
-            <span class="xp-timeline__fill"></span>
-          </div>
-          <div class="xp-timeline__runner" aria-hidden="true">
-            <span class="xp-timeline__glow"></span>
-          </div>
-
-          <ol class="xp-timeline__list" aria-label="Línea de tiempo de experiencia">
-            <li v-for="(exp, i) in experiences" :key="exp.company + exp.period">
-              <button
-                type="button"
-                class="xp-timeline__node"
-                :class="{ 'is-active': i === current, 'is-past': i < current }"
-                :aria-current="i === current ? 'step' : undefined"
-                :aria-label="`${splitPeriod(exp.period).start}, ${exp.short}: ${exp.position}${isCurrent(exp) ? ' (actual)' : ''}`"
-                :data-cc-index="i"
-                @click="go(i)"
-              >
-                <span class="xp-timeline__dot" aria-hidden="true"></span>
-                <span class="xp-timeline__date">
+    <div ref="stageRef" class="xp-stage" :class="{ visible: ExperienceVisible, 'is-flat': flat }" :style="{ '--xp-steps': ordered.length }">
+      <!-- Línea de tiempo fija junto al mazo: se llena al bajar y lleva a cada experiencia. -->
+      <nav class="xp-rail" aria-label="Línea de tiempo de experiencia">
+        <span class="xp-rail__line" aria-hidden="true"><span class="xp-rail__fill"></span></span>
+        <span class="xp-rail__runner" aria-hidden="true"><span class="xp-rail__glow"></span></span>
+        <ol class="xp-rail__list">
+          <li v-for="(exp, i) in ordered" :key="exp.company + exp.period">
+            <button
+              type="button"
+              class="xp-rail__node"
+              :class="{ 'is-active': i === active, 'is-past': i < active }"
+              :aria-current="i === active ? 'step' : undefined"
+              :aria-label="`${splitPeriod(exp.period).start}, ${exp.short}: ${exp.position}${isCurrent(exp) ? ' (actual)' : ''}`"
+              @click="goTo(i)"
+            >
+              <span class="xp-rail__dot" aria-hidden="true"></span>
+              <span class="xp-rail__text">
+                <span class="xp-rail__date">
                   {{ splitPeriod(exp.period).start }}
-                  <span v-if="isCurrent(exp)" class="xp-timeline__now">Actual</span>
+                  <span v-if="isCurrent(exp)" class="xp-rail__now">Actual</span>
                 </span>
-                <span class="xp-timeline__company">{{ exp.short }}</span>
-              </button>
-            </li>
-          </ol>
-        </div>
-      </template>
-
-      <template #default="{ item: exp, active: isActive }">
-        <!-- La misma tarjeta 3D de Proyectos, con menos inclinación: aquí se lee
-             más texto. Ancha, se reparte en dos columnas (logros | tecnologías). -->
-        <CardContainer :sensitivity="90" class="xp-card-wrap">
-          <CardBody class="xp-card" :class="{ 'is-active': isActive }">
-            <!-- Cabecera: quién (cargo, empresa, lugar) y cuándo. -->
-            <CardItem as="header" :translate-z="40" class="xp-card__head">
-              <span class="xp-card__logo" aria-hidden="true">
-                <img
-                  :src="exp.logo"
-                  alt=""
-                  width="40"
-                  height="40"
-                  loading="lazy"
-                  decoding="async"
-                  draggable="false"
-                >
+                <span class="xp-rail__company">{{ exp.short }}</span>
               </span>
-              <div class="xp-card__heading">
-                <h3 class="xp-card__role">{{ exp.position }}</h3>
-                <p class="xp-card__company">{{ exp.company }}</p>
-                <p class="xp-card__location">
-                  <FontAwesomeIcon :icon="faLocationDot" class="xp-card__icon" />
-                  {{ exp.location }}
-                </p>
-              </div>
-              <div class="xp-card__when">
-                <p class="xp-card__period">
-                  <FontAwesomeIcon :icon="faCalendarDays" class="xp-card__icon" />
-                  <span>
-                    <time :datetime="toISO(splitPeriod(exp.period).start)">{{ splitPeriod(exp.period).start }}</time>
-                    <span aria-hidden="true"> — </span>
-                    <span class="xp-sr-only"> a </span>
-                    <span v-if="isCurrent(exp)" class="xp-card__now">Actualidad</span>
-                    <time v-else :datetime="toISO(splitPeriod(exp.period).end)">{{ splitPeriod(exp.period).end }}</time>
-                  </span>
-                </p>
-                <p class="xp-card__facts">
-                  <span>{{ duration(exp) }}</span>
-                  <span class="xp-card__mode">{{ exp.typeLabel }}</span>
-                </p>
-              </div>
-            </CardItem>
+            </button>
+          </li>
+        </ol>
+      </nav>
 
-            <div class="xp-card__body">
-              <div class="xp-card__main">
-                <p class="xp-card__desc">{{ exp.description }}</p>
-                <div>
-                  <h4 class="xp-card__label">Logros clave</h4>
-                  <ul class="xp-card__achievements">
-                    <li v-for="[title, text] in exp.achievements.map(splitLead)" :key="title + text">
-                      <FontAwesomeIcon :icon="faCheck" class="xp-card__check" />
-                      <p class="xp-ach"><strong v-if="title" class="xp-ach__title">{{ title }}</strong> {{ text }}</p>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-
-              <!-- Tecnologías: al pie en una columna, a la derecha en dos. El color
-                   de marca va en el logo y en un borde tenue. -->
-              <CardItem :translate-z="20" class="xp-card__aside">
-                <h4 class="xp-card__label">Tecnologías</h4>
-                <ul class="xp-card__tech">
-                  <li v-for="tech in exp.technologies" :key="tech" :style="{ '--brand': techInfo(tech).color }">
+      <!-- Mazo: cada tarjeta se queda fija y la siguiente se apila encima. -->
+      <ol class="xp-deck" aria-label="Experiencia laboral">
+        <li
+          v-for="(exp, i) in ordered"
+          :key="exp.company + exp.period"
+          :ref="(el) => setItem(el, i)"
+          class="xp-deck__item"
+          :class="{ 'is-in': shown[i] }"
+          :style="{ '--i': i }"
+        >
+            <CardContainer :sensitivity="90" class="xp-card-wrap">
+              <CardBody class="xp-card" :class="{ 'is-active': i === active }">
+                <!-- Cabecera: quién (cargo, empresa, lugar) y cuándo. -->
+                <CardItem as="header" :translate-z="40" class="xp-card__head">
+                  <span class="xp-card__logo" aria-hidden="true">
                     <img
-                      v-if="techInfo(tech).icon"
-                      :src="techInfo(tech).icon"
+                      :src="exp.logo"
                       alt=""
-                      width="16"
-                      height="16"
+                      width="40"
+                      height="40"
                       loading="lazy"
                       decoding="async"
                       draggable="false"
                     >
-                    <span v-else class="xp-card__tech-dot" aria-hidden="true"></span>
-                    {{ tech }}
-                  </li>
-                </ul>
-              </CardItem>
-            </div>
-          </CardBody>
-        </CardContainer>
-      </template>
-    </CurvedCarousel>
+                  </span>
+                  <div class="xp-card__heading">
+                    <h3 class="xp-card__role">{{ exp.position }}</h3>
+                    <p class="xp-card__company">{{ exp.company }}</p>
+                    <p class="xp-card__location">
+                      <FontAwesomeIcon :icon="faLocationDot" class="xp-card__icon" />
+                      {{ exp.location }}
+                    </p>
+                  </div>
+                  <div class="xp-card__when">
+                    <p class="xp-card__period">
+                      <FontAwesomeIcon :icon="faCalendarDays" class="xp-card__icon" />
+                      <span>
+                        <time :datetime="toISO(splitPeriod(exp.period).start)">{{ splitPeriod(exp.period).start }}</time>
+                        <span aria-hidden="true"> — </span>
+                        <span class="xp-sr-only"> a </span>
+                        <span v-if="isCurrent(exp)" class="xp-card__now">Actualidad</span>
+                        <time v-else :datetime="toISO(splitPeriod(exp.period).end)">{{ splitPeriod(exp.period).end }}</time>
+                      </span>
+                    </p>
+                    <p class="xp-card__facts">
+                      <span>{{ duration(exp) }}</span>
+                      <span class="xp-card__mode">{{ exp.typeLabel }}</span>
+                    </p>
+                  </div>
+                </CardItem>
+
+                <div class="xp-card__body">
+                  <div class="xp-card__main">
+                    <p class="xp-card__desc">{{ exp.description }}</p>
+                    <div>
+                      <h4 class="xp-card__label">Logros clave</h4>
+                      <ul class="xp-card__achievements">
+                        <li v-for="[title, text] in exp.achievements.map(splitLead)" :key="title + text">
+                          <FontAwesomeIcon :icon="faCheck" class="xp-card__check" />
+                          <p class="xp-ach"><strong v-if="title" class="xp-ach__title">{{ title }}</strong> {{ text }}</p>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <!-- Tecnologías: al pie en una columna, a la derecha en dos. El color
+                       de marca va en el logo y en un borde tenue. -->
+                  <CardItem :translate-z="20" class="xp-card__aside">
+                    <h4 class="xp-card__label">Tecnologías</h4>
+                    <ul class="xp-card__tech">
+                      <li v-for="tech in exp.technologies" :key="tech" :style="{ '--brand': techInfo(tech).color }">
+                        <img
+                          v-if="techInfo(tech).icon"
+                          :src="techInfo(tech).icon"
+                          alt=""
+                          width="16"
+                          height="16"
+                          loading="lazy"
+                          decoding="async"
+                          draggable="false"
+                        >
+                        <span v-else class="xp-card__tech-dot" aria-hidden="true"></span>
+                        {{ tech }}
+                      </li>
+                    </ul>
+                  </CardItem>
+                </div>
+              </CardBody>
+            </CardContainer>
+        </li>
+        <!-- Deja el mazo completo a la vista un momento antes de que siga la página. -->
+        <li class="xp-deck__spacer" aria-hidden="true"></li>
+      </ol>
+    </div>
   </section>
 </template>
 
@@ -358,7 +491,9 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   --xp-gradient: linear-gradient(89deg, #1c58a4 -11.42%, #00ccde 187.94%);
   position: relative;
   padding: 5rem 0;
-  overflow: hidden; /* el escenario ocupa todo el ancho: nada de scroll horizontal */
+  /* clip y no hidden: hidden la volvería contenedor de scroll y las tarjetas
+   * dejarían de quedarse fijas al bajar. */
+  overflow: clip;
 }
 
 .background-effects {
@@ -425,77 +560,101 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   color: #cbd5e1;
 }
 
-/* === CARRUSEL === */
-.xp-carousel {
-  /* Geometría del cilindro (ver CurvedCarousel.vue).
-   * El ancho siempre deja ~5.5rem por lado para que asomen las vecinas
-   * (también en tablet y móvil apaisado), con tope de 860px: a ese ancho la
-   * tarjeta va en dos columnas y los logros quedan en ~72 caracteres por
-   * línea (65–75 es lo cómodo de leer). */
-  --cc-slide-w: min(860px, max(78cqw, 100cqw - 11rem));
-  --cc-gap-ratio: 0.06;
-  --cc-step: 0.6; /* ~34° entre tarjetas contiguas */
-  --cc-camera: 1.6;
-  /* El desvanecido ocupa una parte del espacio lateral real, no un % fijo
-   * del ancho: en pantallas medianas un % fijo se comía a las vecinas. */
-  --cc-fade: calc((100% - var(--cc-slide-w)) * 0.2);
-  --cc-pad-y: 3rem;
+/* === ESCENARIO: línea de tiempo + mazo === */
+.xp-stage {
+  --xp-stick: 6rem; /* bajo el menú fijo */
+  --xp-peek: 1.25rem; /* lo que asoma de cada tarjeta de atrás */
+  /* Lo que se hace scroll con la tarjeta ya fija y entera antes de que la siguiente la tape. */
+  --xp-gap: clamp(2.5rem, 22vh, 12rem);
+  --xp-progress: 0;
   position: relative;
   z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 860px);
+  justify-content: center;
+  column-gap: 3rem;
+  max-width: 1170px;
+  margin: 0 auto;
+  padding: 1rem 1.4rem 0;
   opacity: 0;
   transform: translateY(32px);
   transition: opacity 0.7s ease 0.15s, transform 0.7s ease 0.15s;
 }
 
-.xp-carousel.visible {
+.xp-stage.visible {
   opacity: 1;
   transform: none;
 }
 
-/* === LÍNEA DE TIEMPO === */
-.xp-timeline {
-  --xp-dot: 12px;
-  --xp-pad-top: 0.5rem;
-  /* fracción recorrida: 0 en la primera experiencia, 1 en la última */
-  --xp-progress: clamp(0, var(--cc-pos) / (var(--xp-steps) - 1), 1);
-  position: relative;
-  width: min(720px, 100% - 2rem);
-  margin: 0 auto;
+/* === LÍNEA DE TIEMPO (vertical, fija mientras pasan las tarjetas) === */
+.xp-rail {
+  --node-h: 5.75rem;
+  --dot: 12px;
+  --dot-y: calc(0.3rem + var(--dot) / 2);
+  display: none;
+  position: sticky;
+  top: var(--xp-stick);
+  align-self: start;
 }
 
-/* Carril y punto van del centro de la primera columna al de la última. */
-.xp-timeline__rail,
-.xp-timeline__runner {
+@media (min-width: 1000px) {
+  .xp-stage:not(.is-flat) {
+    grid-template-columns: 11rem minmax(0, 860px);
+  }
+
+  .xp-stage:not(.is-flat) .xp-rail {
+    display: block;
+  }
+}
+
+/* Hasta 1200px la línea de tiempo se acerca a las tarjetas para dejarles ancho. */
+@media (min-width: 1000px) and (max-width: 1199.98px) {
+  .xp-stage:not(.is-flat) {
+    column-gap: 1.5rem;
+  }
+}
+
+.xp-rail__list {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-auto-rows: var(--node-h);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.xp-rail__line,
+.xp-rail__runner {
   position: absolute;
-  inset-inline: calc(50% / var(--xp-steps));
-  top: calc(var(--xp-pad-top) + var(--xp-dot) / 2);
+  top: var(--dot-y);
+  left: calc(var(--dot) / 2);
   pointer-events: none;
 }
 
-.xp-timeline__rail {
-  height: 2px;
-  margin-top: -1px;
+.xp-rail__line {
+  width: 2px;
+  height: calc((var(--xp-steps) - 1) * var(--node-h));
+  margin-left: -1px;
+  overflow: hidden;
   border-radius: 2px;
   background: rgba(148, 163, 184, 0.25);
-  overflow: hidden;
 }
 
-.xp-timeline__fill {
+.xp-rail__fill {
   position: absolute;
   inset: 0;
-  background: var(--xp-gradient);
-  transform-origin: left center;
-  transform: scaleX(var(--xp-progress));
+  background: linear-gradient(180deg, #1c58a4 -11.42%, #00ccde 187.94%);
+  transform-origin: top center;
+  transform: scaleY(var(--xp-progress));
 }
 
-.xp-timeline__runner {
+.xp-rail__runner {
   z-index: 2;
-  height: 0;
-  transform: translateX(calc(var(--xp-progress) * 100%));
+  transform: translateY(calc(var(--xp-progress) * (var(--xp-steps) - 1) * var(--node-h)));
 }
 
-/* El punto que antes bajaba por el timeline vertical, ahora en horizontal. */
-.xp-timeline__glow {
+.xp-rail__glow {
   position: absolute;
   top: 0;
   left: 0;
@@ -511,66 +670,57 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   transform: translate(-50%, -50%);
 }
 
-.xp-timeline__list {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(var(--xp-steps), minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.xp-timeline__node {
+.xp-rail__node {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
+  align-items: flex-start;
+  gap: 0.85rem;
   width: 100%;
-  min-height: 44px;
-  padding: var(--xp-pad-top) 0.25rem 0.5rem;
+  height: 100%;
+  padding: 0;
   border: 0;
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background: none;
   color: #94a3b8;
   font: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.25s ease;
 }
 
-.xp-timeline__node:hover {
-  color: #e2e8f0;
-}
-
-.xp-timeline__node:focus-visible {
+.xp-rail__node:focus-visible {
   outline: 2px solid #44a2ff;
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
 
-.xp-timeline__dot {
+.xp-rail__dot {
   flex: none;
-  width: var(--xp-dot);
-  height: var(--xp-dot);
+  width: var(--dot);
+  height: var(--dot);
+  margin-top: 0.3rem;
   border-radius: 50%;
   border: 2px solid rgba(148, 163, 184, 0.6);
   background: #020617;
   transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
-.xp-timeline__node.is-past .xp-timeline__dot,
-.xp-timeline__node.is-active .xp-timeline__dot {
+.xp-rail__node.is-past .xp-rail__dot,
+.xp-rail__node.is-active .xp-rail__dot {
   border-color: #44a2ff;
   background: #44a2ff;
 }
 
-.xp-timeline__date {
+.xp-rail__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.xp-rail__date {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -578,11 +728,15 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   transition: color 0.25s ease;
 }
 
-.xp-timeline__node.is-active .xp-timeline__date {
+.xp-rail__node:hover .xp-rail__date {
+  color: #fafafa;
+}
+
+.xp-rail__node.is-active .xp-rail__date {
   color: #44a2ff;
 }
 
-.xp-timeline__now {
+.xp-rail__now {
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   border: 1px solid rgba(34, 197, 94, 0.4);
@@ -593,11 +747,71 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   text-transform: uppercase;
 }
 
-.xp-timeline__company {
+.xp-rail__company {
   font-size: 0.75rem;
   line-height: 1.35;
   color: #94a3b8;
   text-wrap: balance;
+}
+
+/* === MAZO ===
+ * Cada tarjeta se queda fija un poco más abajo que la anterior (asoma su borde).
+ * --depth (desde el script) cuenta cuántas tiene encima: la hunde y la oscurece. */
+.xp-deck {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.xp-deck__item {
+  --depth: 0;
+  position: sticky;
+  top: calc(var(--xp-stick) + var(--i) * var(--xp-peek));
+  margin-bottom: var(--xp-gap);
+  border-radius: 1rem;
+  transform-origin: 50% 0;
+  transform: perspective(1400px) rotateX(calc(min(var(--depth), 1) * 3deg)) scale(calc(1 - var(--depth) * 0.05));
+  will-change: transform;
+}
+
+/* Sombra sobre las tarjetas de atrás (por encima de sus capas 3D). */
+.xp-deck__item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #050505;
+  opacity: calc(min(var(--depth), 1.4) * 0.5);
+  pointer-events: none;
+}
+
+.xp-deck__spacer {
+  height: 12vh;
+}
+
+/* Entrada: sube con un fundido la primera vez que aparece. */
+.xp-deck__item .xp-card-wrap {
+  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.xp-deck__item:not(.is-in) .xp-card-wrap {
+  opacity: 0;
+  transform: translateY(40px);
+}
+
+/* En lista (la tarjeta no cabe en pantalla): sin apilar. */
+.xp-stage.is-flat .xp-deck__item {
+  position: relative;
+  top: auto;
+  margin-bottom: 1.5rem;
+  transform: none;
+  will-change: auto;
+}
+
+.xp-stage.is-flat .xp-deck__item::after,
+.xp-stage.is-flat .xp-deck__spacer {
+  display: none;
 }
 
 /* === TARJETA ===
@@ -614,6 +828,7 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-height: var(--xp-card-h, auto);
   padding: 1.5rem;
   border-radius: 1rem;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -961,17 +1176,8 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
     margin-bottom: 2rem;
   }
 
-  /* En móvil la tarjeta ocupa casi todo el ancho: las vecinas asoman un
-   * poco más opacas, como pista de que hay más. */
-  .xp-carousel {
-    --cc-slide-w: 82cqw;
-    --cc-gap-ratio: 0.035;
-    --cc-pad-y: 1.5rem;
-    --cc-dim: 0.35;
-  }
-
-  .xp-timeline {
-    width: calc(100% - 1rem);
+  .xp-stage {
+    padding-inline: 1rem;
   }
 
   .xp-card {
@@ -1001,9 +1207,20 @@ const stopIntro = watch(ExperienceVisible, (visible) => {
   }
 
   .header,
-  .xp-carousel,
-  .linea-scroll {
+  .xp-stage,
+  .linea-scroll,
+  .xp-deck__item .xp-card-wrap {
     transition: none;
+  }
+
+  .xp-deck__item:not(.is-in) .xp-card-wrap {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Se siguen apilando, pero sin hundirse ni girar. */
+  .xp-deck__item {
+    transform: none;
   }
 }
 </style>
