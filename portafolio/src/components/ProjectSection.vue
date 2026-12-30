@@ -31,18 +31,35 @@ const projectsIcons = ref({
     iconSelenium: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/selenium/selenium-original.svg',
     iconTypeScript: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/typescript/typescript-original.svg',
     iconTailwind: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/tailwindcss/tailwindcss-original.svg',
-    iconNuxt: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nuxtjs/nuxtjs-original.svg'
+    iconNuxt: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nuxtjs/nuxtjs-original.svg',
+    iconNextJs: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nextjs/nextjs-original.svg',
+    iconGo: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/go/go-original-wordmark.svg'
 });
 
 const coffeBikeImage = new URL('../assets/images/CoffeBike.png', import.meta.url).href
 const empresasImage = new URL('../assets/images/Empresas.png', import.meta.url).href
+// Captura del sitio publicado: el repositorio es privado y no trae imágenes.
+const bogotandoImage = new URL('../assets/images/Bogotando.webp', import.meta.url).href
 
 // Títulos con salto natural: los \n eran para el diseño centrado anterior.
 const cleanTitle = (title: string) => title.replace(/\s*\n\s*/g, ' ').trim()
-const techNames: Record<string, string> = { iconFatApi: 'FastAPI', iconVueJs: 'Vue.js', iconTailwind: 'Tailwind CSS' }
+const techNames: Record<string, string> = { iconFatApi: 'FastAPI', iconVueJs: 'Vue.js', iconTailwind: 'Tailwind CSS', iconNextJs: 'Next.js' }
 const techName = (key: string) => techNames[key] ?? key.replace('icon', '')
 
 const projects = ref([
+    // El más reciente primero. Repositorio privado: el botón lleva al sitio publicado.
+    {
+      id: 6,
+      title: 'Bogotando\nMapa de TransMilenio',
+      description: 'Mapa de los buses de TransMilenio en Bogotá, de la ciudad completa a un bus en la calle. Hoy reproduce una hora grabada; la vista 3D y los buses en vivo, con un servicio en Go, están en desarrollo.',
+      icon: bogotandoImage,
+      techs: ['iconNextJs', 'iconReact', 'iconTypeScript', 'iconTailwind', 'iconGo'],
+      color: '#68a063',
+      category: 'Full Stack',
+      githubRepositorie: '',
+      demo: 'https://bogotando.vercel.app',
+      status: 'in-progress'
+    },
     {
         id: 1,
         title: 'Automatización Masiva de \nInscripciones',
@@ -148,6 +165,13 @@ const projects = ref([
                         v-if="project.githubRepositorie"
                         :href="project.githubRepositorie"
                         text="Ver en GitHub"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      />
+                      <InteractiveHoverButton
+                        v-else-if="project.demo"
+                        :href="project.demo"
+                        text="Ver sitio"
                         target="_blank"
                         rel="noopener noreferrer"
                       />
